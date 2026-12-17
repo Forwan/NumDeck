@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/images/logo.png" alt="NumDeck Wann Logo" width="108" />
+
 # NumDeck Wann
 
 ### Turn Your Numpad or a Cheap External Keypad into a Full Windows Stream Deck
