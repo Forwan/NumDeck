@@ -4,11 +4,16 @@ import type {
   Action,
   AppConfig,
   AudioAppSession,
+  AudioOutputDeviceInfo,
   ConnectedKeyboard,
   DetectedKeyboardEvent,
   FrontendStateSnapshot,
   HudMode,
   KeyStateEvent,
+  MobileRuntimeStatus,
+  ObsFilterInfo,
+  ObsMetadata,
+  ObsSceneItemInfo,
   ObsSettings,
   RecordedTriggerEvent,
   ToastEvent,
@@ -72,6 +77,20 @@ export const tauriApi = {
   toggleAppAudioMute: (appId: string) =>
     invoke<FrontendStateSnapshot>("toggle_app_audio_mute", { appId }),
 
+  listSoundboardDevices: () =>
+    invoke<AudioOutputDeviceInfo[]>("list_soundboard_devices"),
+
+  testSoundboardRouting: () => invoke<string>("test_soundboard_routing"),
+
+  stopAllSounds: () => invoke<void>("stop_all_sounds"),
+
+  getMobileStatus: () => invoke<MobileRuntimeStatus>("get_mobile_status"),
+
+  regenerateMobileToken: () =>
+    invoke<FrontendStateSnapshot>("regenerate_mobile_token"),
+
+  openMobileFirewall: () => invoke<number>("open_mobile_firewall"),
+
   listRunningApps: () => invoke<string[]>("list_running_apps"),
 
   importCustomIcon: (sourcePath: string) =>
@@ -110,6 +129,18 @@ export const tauriApi = {
 
   getObsScenes: (settings: ObsSettings) =>
     invoke<string[]>("get_obs_scenes", { settings }),
+
+  getObsMetadata: (settings: ObsSettings) =>
+    invoke<ObsMetadata>("get_obs_metadata", { settings }),
+
+  getObsSceneItems: (settings: ObsSettings, sceneName: string) =>
+    invoke<ObsSceneItemInfo[]>("get_obs_scene_items", { settings, sceneName }),
+
+  getObsSourceFilters: (settings: ObsSettings, sourceName: string) =>
+    invoke<ObsFilterInfo[]>("get_obs_source_filters", { settings, sourceName }),
+
+  refreshObsStatus: () =>
+    invoke<import("../types/deck").ObsLiveStatus>("refresh_obs_status"),
 
   setHudMode: (mode: HudMode) =>
     invoke<FrontendStateSnapshot>("set_hud_mode", { mode }),

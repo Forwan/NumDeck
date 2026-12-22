@@ -14,20 +14,24 @@ import {
   Power,
   Settings,
   Sliders,
+  Smartphone,
   Sparkles,
   Sun,
   Trash2,
 } from "lucide-react";
 import { t } from "../lib/i18n";
 import { getKeyboardSettings } from "../lib/numpadLayout";
+import { formatDurationCompact } from "../lib/obsStatus";
 import { tauriApi } from "../lib/tauriApi";
 import { getActiveProfile, useDeckStore } from "../store/useDeckStore";
 import type { HudMode } from "../types/deck";
 import { NumDeckLogo } from "./NumDeckLogo";
+import { ObsIcon } from "./ObsIcon";
+import type { SettingsTabId } from "./SettingsModal";
 
 interface TopBarProps {
   onOpenProfiles: () => void;
-  onOpenSettings: () => void;
+  onOpenSettings: (tab?: SettingsTabId) => void;
 }
 
 export function TopBar({ onOpenProfiles, onOpenSettings }: TopBarProps) {
@@ -153,7 +157,7 @@ export function TopBar({ onOpenProfiles, onOpenSettings }: TopBarProps) {
           customTriggerCount > 0) && (
           <button
             type="button"
-            onClick={onOpenSettings}
+            onClick={() => onOpenSettings("keyboard")}
             title={
               lang === "en"
                 ? "Configure Multi-Keyboard / Trigger Keys"
@@ -173,6 +177,38 @@ export function TopBar({ onOpenProfiles, onOpenSettings }: TopBarProps) {
                 : `${customTriggerCount} Custom`}
             </span>
           </button>
+        )}
+
+        {snapshot.obs_status?.connected && (
+          <div
+            title={
+              snapshot.obs_status.current_scene
+                ? `OBS Connected · Scene: ${snapshot.obs_status.current_scene}`
+                : "OBS Studio Connected"
+            }
+            className={`hidden shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 font-mono text-[10px] font-bold lg:flex ${
+              snapshot.obs_status.streaming ||
+              (snapshot.obs_status.recording && !snapshot.obs_status.recording_paused)
+                ? "border-rose-500/45 bg-rose-500/15 text-rose-300"
+                : snapshot.obs_status.recording_paused
+                ? "border-amber-500/45 bg-amber-500/15 text-amber-300"
+                : "border-emerald-500/35 bg-emerald-500/10 text-emerald-300"
+            }`}
+          >
+            <ObsIcon size={12} />
+            {snapshot.obs_status.streaming && (
+              <span>LIVE {formatDurationCompact(snapshot.obs_status.stream_seconds)}</span>
+            )}
+            {snapshot.obs_status.recording && (
+              <span>
+                {snapshot.obs_status.recording_paused ? "PAUSE " : "REC "}
+                {formatDurationCompact(snapshot.obs_status.record_seconds)}
+              </span>
+            )}
+            {!snapshot.obs_status.streaming && !snapshot.obs_status.recording && (
+              <span>OBS{snapshot.obs_status.current_scene ? ` · ${snapshot.obs_status.current_scene}` : ""}</span>
+            )}
+          </div>
         )}
       </div>
 
@@ -423,9 +459,53 @@ export function TopBar({ onOpenProfiles, onOpenSettings }: TopBarProps) {
           )}
         </button>
 
+        {(() => {
+          const mRunning = Boolean(snapshot.mobile_status?.running);
+          const mCount = snapshot.mobile_status?.connected_clients ?? 0;
+          const mConnected = mRunning && mCount > 0;
+          return (
+            <button
+              type="button"
+              onClick={() => onOpenSettings("mobile")}
+              title={
+                mConnected
+                  ? lang === "en"
+                    ? `Phone connected (${mCount} device${mCount > 1 ? "s" : ""}) — click for Mobile Remote settings`
+                    : `HP tersambung (${mCount} perangkat) — klik untuk pengaturan Mobile Remote`
+                  : mRunning
+                  ? lang === "en"
+                    ? "Mobile Remote ready (waiting for phone) — click to show QR Code"
+                    : "Mobile Remote aktif (menunggu HP) — klik untuk tampilkan QR Code"
+                  : lang === "en"
+                  ? "Mobile Remote OFF — click to connect your phone"
+                  : "Mobile Remote MATI — klik untuk sambungkan HP"
+              }
+              className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold transition-all ${
+                mConnected
+                  ? "border-emerald-500/55 bg-emerald-500/15 text-emerald-300 shadow-[0_0_14px_rgba(16,185,129,0.25)] hover:bg-emerald-500/25"
+                  : mRunning
+                  ? "border-sky-500/40 bg-sky-500/12 text-sky-300 hover:bg-sky-500/20"
+                  : "border-white/10 bg-white/5 text-zinc-400 hover:border-white/20 hover:bg-white/10 hover:text-zinc-200"
+              }`}
+            >
+              {mConnected && (
+                <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
+              )}
+              <Smartphone size={13} />
+              {mConnected ? (
+                <span className="font-mono text-[10px] font-bold">
+                  {lang === "en" ? `Mobile · ${mCount}` : `HP · ${mCount}`}
+                </span>
+              ) : mRunning ? (
+                <span className="font-mono text-[10px] font-bold">LAN</span>
+              ) : null}
+            </button>
+          );
+        })()}
+
         <button
           type="button"
-          onClick={onOpenSettings}
+          onClick={() => onOpenSettings("keyboard")}
           title={t(lang, "settings")}
           className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-zinc-200 transition-colors hover:border-white/20 hover:bg-white/10"
         >

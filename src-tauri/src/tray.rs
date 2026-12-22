@@ -22,14 +22,34 @@ fn is_indonesian(state: &AppState) -> bool {
         .unwrap_or(false)
 }
 
-fn tray_tooltip(state: &AppState) -> &'static str {
+fn tray_tooltip(state: &AppState) -> String {
     let active = state.deck_active.load(Ordering::Relaxed);
     let id_lang = is_indonesian(state);
-    match (id_lang, active) {
+    let mobile_count = state
+        .runtime
+        .read()
+        .map(|rt| {
+            if rt.mobile_status.running {
+                rt.mobile_status.connected_clients
+            } else {
+                0
+            }
+        })
+        .unwrap_or(0);
+    let base = match (id_lang, active) {
         (true, true) => "NumDeck — Deck Mode AKTIF",
         (true, false) => "NumDeck — Mode Ketik Normal",
         (false, true) => "NumDeck — Deck Mode ACTIVE",
         (false, false) => "NumDeck — Typing Mode",
+    };
+    if mobile_count > 0 {
+        if id_lang {
+            format!("{base} · HP Tersambung ({mobile_count})")
+        } else {
+            format!("{base} · Mobile Connected ({mobile_count})")
+        }
+    } else {
+        base.to_string()
     }
 }
 
@@ -46,6 +66,8 @@ fn build_tray_menu(app: &AppHandle, state: &AppState) -> tauri::Result<Menu<taur
         hud_minimized,
         hud_scale,
         hud_opacity,
+        mobile_running,
+        mobile_clients,
     ) = {
         let cfg = state.config.read().unwrap();
         let rt = state.runtime.read().unwrap();
@@ -62,6 +84,8 @@ fn build_tray_menu(app: &AppHandle, state: &AppState) -> tauri::Result<Menu<taur
             cfg.settings.hud.minimized,
             cfg.settings.hud.scale,
             cfg.settings.hud.opacity,
+            rt.mobile_status.running,
+            rt.mobile_status.connected_clients,
         )
     };
 
@@ -242,6 +266,31 @@ fn build_tray_menu(app: &AppHandle, state: &AppState) -> tauri::Result<Menu<taur
         None::<&str>,
     )?)?;
 
+    let mobile_status_item = if mobile_running {
+        let label = if mobile_clients > 0 {
+            if lang_id {
+                format!("● Mobile Remote: {mobile_clients} HP Tersambung")
+            } else {
+                format!("● Mobile Remote: {mobile_clients} Connected")
+            }
+        } else {
+            tr(
+                "○ Mobile Remote: Ready (Waiting)",
+                "○ Mobile Remote: Siap (Menunggu HP)",
+            )
+            .to_string()
+        };
+        Some(MenuItem::with_id(
+            app,
+            "tray-mobile-status",
+            label,
+            false,
+            None::<&str>,
+        )?)
+    } else {
+        None
+    };
+
     let open_item = MenuItem::with_id(
         app,
         "tray-open-studio",
@@ -257,20 +306,26 @@ fn build_tray_menu(app: &AppHandle, state: &AppState) -> tauri::Result<Menu<taur
         None::<&str>,
     )?;
 
-    let menu = Menu::with_items(
-        app,
-        &[
-            &toggle_item,
-            &quick_hud_item,
-            &PredefinedMenuItem::separator(app)?,
-            &profiles_submenu,
-            &hud_submenu,
-            &lang_submenu,
-            &PredefinedMenuItem::separator(app)?,
-            &open_item,
-            &quit_item,
-        ],
-    )?;
+    let sep1 = PredefinedMenuItem::separator(app)?;
+    let sep2 = PredefinedMenuItem::separator(app)?;
+    let mut items: Vec<&dyn tauri::menu::IsMenuItem<tauri::Wry>> = vec![
+        &toggle_item,
+        &quick_hud_item,
+    ];
+    if let Some(ref m_item) = mobile_status_item {
+        items.push(m_item);
+    }
+    items.extend_from_slice(&[
+        &sep1,
+        &profiles_submenu,
+        &hud_submenu,
+        &lang_submenu,
+        &sep2,
+        &open_item,
+        &quit_item,
+    ]);
+
+    let menu = Menu::with_items(app, &items)?;
 
     Ok(menu)
 }

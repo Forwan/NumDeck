@@ -1,4 +1,4 @@
-import { ChevronRight, Folder, Home, Play, Copy, ClipboardPaste, Trash2 } from "lucide-react";
+import { ChevronRight, Folder, Home, Play, Copy, ClipboardPaste, Smartphone, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { t } from "../lib/i18n";
 import {
@@ -110,6 +110,7 @@ export function NumpadDeckGrid() {
         speakerVolume={snapshot.speaker_volume}
         audioSessions={snapshot.audio_sessions}
         selectedAudioApp={snapshot.selected_audio_app}
+        obsStatus={snapshot.obs_status}
         lang={lang}
         onSelect={() => setSelectedKey(key)}
         onDoubleClick={() => handleTileDoubleClick(key)}
@@ -183,12 +184,33 @@ export function NumpadDeckGrid() {
                 : ""}
             </span>
           </div>
-          <span className="font-mono text-[10px] text-zinc-500">
-            {profile?.name ?? "Default"}
-            {inFolder
-              ? ` / ${snapshot.folder_breadcrumbs[snapshot.folder_breadcrumbs.length - 1].name}`
-              : ` · ${profile?.pages[snapshot.active_page_index]?.name ?? "Page 1"}`}
-          </span>
+          <div className="flex items-center gap-2">
+            {snapshot.mobile_status?.running &&
+              snapshot.mobile_status.connected_clients > 0 && (
+                <span
+                  title={
+                    lang === "en"
+                      ? `Mobile Companion connected (${snapshot.mobile_status.connected_clients})`
+                      : `HP tersambung (${snapshot.mobile_status.connected_clients} perangkat)`
+                  }
+                  className="flex items-center gap-1 rounded-full border border-emerald-500/45 bg-emerald-500/15 px-2 py-0.5 font-mono text-[9px] font-bold text-emerald-300"
+                >
+                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
+                  <Smartphone size={10} />
+                  <span>
+                    {lang === "en"
+                      ? `Mobile (${snapshot.mobile_status.connected_clients})`
+                      : `HP (${snapshot.mobile_status.connected_clients})`}
+                  </span>
+                </span>
+              )}
+            <span className="font-mono text-[10px] text-zinc-500">
+              {profile?.name ?? "Default"}
+              {inFolder
+                ? ` / ${snapshot.folder_breadcrumbs[snapshot.folder_breadcrumbs.length - 1].name}`
+                : ` · ${profile?.pages[snapshot.active_page_index]?.name ?? "Page 1"}`}
+            </span>
+          </div>
         </div>
 
         {/* Adaptive Physical Deck Layout matching selected Keyboard Trigger Preset */}

@@ -16,11 +16,12 @@ import {
   getActiveProfile,
   useDeckStore,
 } from "../store/useDeckStore";
-import type { Action, AudioCommand, AudioTarget, KeyBinding } from "../types/deck";
+import type { Action, AudioCommand, AudioOutputDeviceInfo, AudioTarget, KeyBinding } from "../types/deck";
 import { HotkeyRecorder } from "./HotkeyRecorder";
 import { IconPickerModal } from "./IconPickerModal";
 import { KeyIconView } from "./KeyIconView";
 import { MultiActionEditor } from "./MultiActionEditor";
+import { ObsActionEditor } from "./ObsActionEditor";
 
 export function KeyInspectorPanel() {
   const snapshot = useDeckStore((s) => s.snapshot);
@@ -31,11 +32,27 @@ export function KeyInspectorPanel() {
   const pushToast = useDeckStore((s) => s.pushToast);
 
   const [iconPickerOpen, setIconPickerOpen] = useState(false);
-  const [obsScenes, setObsScenes] = useState<string[]>([]);
-  const [loadingScenes, setLoadingScenes] = useState(false);
   const [extractingIcon, setExtractingIcon] = useState(false);
   const [customArgsMode, setCustomArgsMode] = useState(false);
   const [recordingTrigger, setRecordingTrigger] = useState(false);
+  const [soundDevices, setSoundDevices] = useState<AudioOutputDeviceInfo[]>([]);
+  const [loadingSoundDevices, setLoadingSoundDevices] = useState(false);
+
+  const loadSoundDevices = async () => {
+    setLoadingSoundDevices(true);
+    try {
+      const list = await tauriApi.listSoundboardDevices();
+      setSoundDevices(list);
+    } catch {
+      setSoundDevices([]);
+    } finally {
+      setLoadingSoundDevices(false);
+    }
+  };
+
+  useEffect(() => {
+    loadSoundDevices();
+  }, []);
 
   useEffect(() => {
     setCustomArgsMode(false);
@@ -271,24 +288,6 @@ export function KeyInspectorPanel() {
     const picked = await open({ multiple: false, directory, filters });
     if (!picked || Array.isArray(picked)) return null;
     return picked;
-  };
-
-  const loadObsScenes = async () => {
-    setLoadingScenes(true);
-    try {
-      const list = await tauriApi.getObsScenes(snapshot.config.settings.obs);
-      setObsScenes(list);
-      pushToast(
-        "success",
-        lang === "en"
-          ? `Loaded ${list.length} OBS scenes`
-          : `Berhasil memuat ${list.length} scene OBS`
-      );
-    } catch (err) {
-      pushToast("error", String(err));
-    } finally {
-      setLoadingScenes(false);
-    }
   };
 
   return (
@@ -1141,6 +1140,44 @@ export function KeyInspectorPanel() {
                   {lang === "en" ? "Stop previous clips" : "Hentikan SFX lain"}
                 </label>
               </div>
+              <div className="flex items-center gap-1.5">
+                <select
+                  value={binding.action.output_device ?? ""}
+                  onChange={(e) =>
+                    patchAction({
+                      ...binding.action,
+                      output_device: e.target.value ? e.target.value : null,
+                    } as Action)
+                  }
+                  className="min-w-0 flex-1 rounded-lg border border-white/10 bg-[#0b0d14] px-2.5 py-1 text-[11px] text-zinc-200 outline-none focus:border-pink-500/60"
+                >
+                  <option value="">
+                    {lang === "en"
+                      ? `Global Soundboard Routing (${snapshot.config.settings.soundboard?.output_device ?? "Windows Default"})`
+                      : `Ikuti Routing Soundboard Global (${snapshot.config.settings.soundboard?.output_device ?? "Default Windows"})`}
+                  </option>
+                  <option value="__default__">
+                    {lang === "en"
+                      ? "Local Default Speaker Only (Skip Virtual Mic)"
+                      : "Speaker Default Lokal Saja (Tanpa Virtual Mic)"}
+                  </option>
+                  {soundDevices.map((dev) => (
+                    <option key={dev.name} value={dev.name}>
+                      {dev.is_virtual ? "★ [Virtual Mic] " : ""}
+                      {dev.name}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={loadSoundDevices}
+                  disabled={loadingSoundDevices}
+                  title={lang === "en" ? "Refresh audio output devices" : "Segarkan daftar perangkat audio"}
+                  className="shrink-0 rounded-lg border border-white/10 bg-white/5 px-2 py-1 text-zinc-300 hover:bg-white/10"
+                >
+                  <RefreshCw size={11} className={loadingSoundDevices ? "animate-spin" : ""} />
+                </button>
+              </div>
             </div>
           )}
 
@@ -1225,151 +1262,13 @@ export function KeyInspectorPanel() {
           )}
 
           {binding.action.type === "obs_action" && (
-            <div className="space-y-2">
-              <div className="flex items-center gap-2">
-                <select
-                  value={binding.action.command.op}
-                  onChange={(e) => {
-                    const op = e.target.value;
-                    if (op === "toggle_record")
-                      patchAction({ type: "obs_action", command: { op: "toggle_record" } });
-                    else if (op === "toggle_stream")
-                      patchAction({ type: "obs_action", command: { op: "toggle_stream" } });
-                    else if (op === "switch_scene")
-                      patchAction({
-                        type: "obs_action",
-                        command: { op: "switch_scene", scene_name: obsScenes[0] ?? "Scene" },
-                      });
-                    else if (op === "toggle_input_mute")
-                      patchAction({
-                        type: "obs_action",
-                        command: { op: "toggle_input_mute", input_name: "Mic/Aux" },
-                      });
-                    else
-                      patchAction({
-                        type: "obs_action",
-                        command: {
-                          op: "toggle_scene_item",
-                          scene_name: obsScenes[0] ?? "Scene",
-                          item_name: "Webcam",
-                        },
-                      });
-                  }}
-                  className="flex-1 rounded-lg border border-white/10 bg-[#0b0d14] px-2.5 py-1.5 text-xs text-white outline-none"
-                >
-                  <option value="switch_scene">
-                    {lang === "en" ? "Switch Scene" : "Ganti Scene (Switch Scene)"}
-                  </option>
-                  <option value="toggle_record">Toggle Recording</option>
-                  <option value="toggle_stream">Toggle Streaming</option>
-                  <option value="toggle_input_mute">Toggle Mute Audio Input</option>
-                  <option value="toggle_scene_item">Toggle Visibility Source</option>
-                </select>
-                <button
-                  type="button"
-                  onClick={loadObsScenes}
-                  disabled={loadingScenes}
-                  className="flex items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-[11px] text-zinc-200 hover:bg-white/10"
-                >
-                  <RefreshCw size={12} className={loadingScenes ? "animate-spin" : ""} />
-                  Scenes
-                </button>
-              </div>
-
-              {binding.action.command.op === "switch_scene" && (
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    value={binding.action.command.scene_name}
-                    onChange={(e) =>
-                      patchAction({
-                        type: "obs_action",
-                        command: { op: "switch_scene", scene_name: e.target.value },
-                      })
-                    }
-                    placeholder={lang === "en" ? "OBS Scene Name" : "Nama Scene OBS"}
-                    className="flex-1 rounded-lg border border-white/10 bg-[#0b0d14] px-2.5 py-1.5 text-xs text-white outline-none"
-                  />
-                  {obsScenes.length > 0 && (
-                    <select
-                      value={binding.action.command.scene_name}
-                      onChange={(e) =>
-                        patchAction({
-                          type: "obs_action",
-                          command: { op: "switch_scene", scene_name: e.target.value },
-                        })
-                      }
-                      className="rounded-lg border border-white/10 bg-[#0b0d14] px-2 py-1.5 text-xs text-white outline-none"
-                    >
-                      {obsScenes.map((s) => (
-                        <option key={s} value={s}>
-                          {s}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                </div>
-              )}
-
-              {binding.action.command.op === "toggle_input_mute" && (
-                <input
-                  type="text"
-                  value={binding.action.command.input_name}
-                  onChange={(e) =>
-                    patchAction({
-                      type: "obs_action",
-                      command: { op: "toggle_input_mute", input_name: e.target.value },
-                    })
-                  }
-                  placeholder={
-                    lang === "en"
-                      ? "OBS Audio Input Name (e.g. Mic/Aux)"
-                      : "Nama Input Audio OBS (misal: Mic/Aux)"
-                  }
-                  className="w-full rounded-lg border border-white/10 bg-[#0b0d14] px-2.5 py-1.5 text-xs text-white outline-none"
-                />
-              )}
-
-              {binding.action.command.op === "toggle_scene_item" && (() => {
-                const sceneItemCmd = binding.action.command;
-                return (
-                  <div className="grid grid-cols-2 gap-2">
-                    <input
-                      type="text"
-                      value={sceneItemCmd.scene_name}
-                      onChange={(e) =>
-                        patchAction({
-                          type: "obs_action",
-                          command: {
-                            op: "toggle_scene_item",
-                            scene_name: e.target.value,
-                            item_name: sceneItemCmd.item_name,
-                          },
-                        })
-                      }
-                      placeholder={lang === "en" ? "Scene Name" : "Nama Scene"}
-                      className="rounded-lg border border-white/10 bg-[#0b0d14] px-2.5 py-1.5 text-xs text-white outline-none"
-                    />
-                    <input
-                      type="text"
-                      value={sceneItemCmd.item_name}
-                      onChange={(e) =>
-                        patchAction({
-                          type: "obs_action",
-                          command: {
-                            op: "toggle_scene_item",
-                            scene_name: sceneItemCmd.scene_name,
-                            item_name: e.target.value,
-                          },
-                        })
-                      }
-                      placeholder={lang === "en" ? "Source / Item Name" : "Nama Source / Item"}
-                      className="rounded-lg border border-white/10 bg-[#0b0d14] px-2.5 py-1.5 text-xs text-white outline-none"
-                    />
-                  </div>
-                );
-              })()}
-            </div>
+            <ObsActionEditor
+              command={binding.action.command}
+              obsSettings={snapshot.config.settings.obs}
+              lang={lang}
+              onChange={(command) => patchAction({ type: "obs_action", command })}
+              onToast={pushToast}
+            />
           )}
 
           {binding.action.type === "system_power" && (

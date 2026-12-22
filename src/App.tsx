@@ -12,7 +12,7 @@ import { ActionLibrarySidebar } from "./components/ActionLibrarySidebar";
 import { KeyInspectorPanel } from "./components/KeyInspectorPanel";
 import { NumpadDeckGrid } from "./components/NumpadDeckGrid";
 import { ProfileManagerModal } from "./components/ProfileManagerModal";
-import { SettingsModal } from "./components/SettingsModal";
+import { SettingsModal, type SettingsTabId } from "./components/SettingsModal";
 import { TopBar } from "./components/TopBar";
 import { ACTION_CATALOG } from "./lib/actionCatalog";
 import { ICON_REGISTRY } from "./lib/icons";
@@ -30,7 +30,7 @@ export function App() {
   const setSelectedKey = useDeckStore((s) => s.setSelectedKey);
 
   const [profilesOpen, setProfilesOpen] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsTab, setSettingsTab] = useState<SettingsTabId | null>(null);
   const [activeDrag, setActiveDrag] = useState<{
     label: string;
     icon?: string;
@@ -124,7 +124,7 @@ export function App() {
       <div className="flex h-full w-full flex-col overflow-hidden bg-[#0c0e14] text-zinc-100">
         <TopBar
           onOpenProfiles={() => setProfilesOpen(true)}
-          onOpenSettings={() => setSettingsOpen(true)}
+          onOpenSettings={(tab) => setSettingsTab(tab ?? "keyboard")}
         />
 
         <div className="flex min-h-0 flex-1 overflow-hidden">
@@ -157,7 +157,12 @@ export function App() {
         </div>
 
         {profilesOpen && <ProfileManagerModal onClose={() => setProfilesOpen(false)} />}
-        {settingsOpen && <SettingsModal onClose={() => setSettingsOpen(false)} />}
+        {settingsTab && (
+          <SettingsModal
+            initialTab={settingsTab}
+            onClose={() => setSettingsTab(null)}
+          />
+        )}
       </div>
 
       <DragOverlay dropAnimation={null}>

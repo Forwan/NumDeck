@@ -5,6 +5,7 @@ pub mod launcher;
 pub mod obs;
 pub mod soundboard;
 
+use crate::companion::MobileServerController;
 use crate::config::schema::*;
 use crate::hook::HookEvent;
 use crate::hud::HudController;
@@ -17,7 +18,7 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
 use tokio::sync::mpsc::UnboundedReceiver;
 
 #[derive(Debug, Clone, Serialize)]
@@ -34,18 +35,22 @@ pub struct ToastEvent {
 
 pub fn emit_state_update(app: &AppHandle, state: &AppState) {
     let snapshot = state.build_snapshot();
+    if let Some(mobile) = app.try_state::<Arc<MobileServerController>>() {
+        mobile.broadcast_state(&snapshot);
+    }
     let _ = app.emit("numdeck://state-updated", snapshot);
     tray::refresh_tray_menu(app, state);
 }
 
 pub fn emit_toast(app: &AppHandle, kind: &str, message: impl Into<String>) {
-    let _ = app.emit(
-        "numdeck://toast",
-        ToastEvent {
-            kind: kind.to_string(),
-            message: message.into(),
-        },
-    );
+    let ev = ToastEvent {
+        kind: kind.to_string(),
+        message: message.into(),
+    };
+    if let Some(mobile) = app.try_state::<Arc<MobileServerController>>() {
+        mobile.broadcast_toast(&ev);
+    }
+    let _ = app.emit("numdeck://toast", ev);
 }
 
 pub fn spawn_event_loop(
@@ -86,20 +91,22 @@ pub fn spawn_event_loop(
                 }
                 HookEvent::KeyUp(key) => {
                     last_repeat.remove(&key);
-                    let _ = app.emit(
-                        "numdeck://key-state",
-                        KeyStateEvent {
-                            key,
-                            pressed: false,
-                        },
-                    );
+                    let ev = KeyStateEvent {
+                        key,
+                        pressed: false,
+                    };
+                    if let Some(mobile) = app.try_state::<Arc<MobileServerController>>() {
+                        mobile.broadcast_key_state(&ev);
+                    }
+                    let _ = app.emit("numdeck://key-state", ev);
                 }
                 HookEvent::KeyDown(key) => {
                     last_repeat.insert(key, Instant::now());
-                    let _ = app.emit(
-                        "numdeck://key-state",
-                        KeyStateEvent { key, pressed: true },
-                    );
+                    let ev = KeyStateEvent { key, pressed: true };
+                    if let Some(mobile) = app.try_state::<Arc<MobileServerController>>() {
+                        mobile.broadcast_key_state(&ev);
+                    }
+                    let _ = app.emit("numdeck://key-state", ev);
                     if key == NumpadKey::NumLock && !state.is_numlock_slot_free() {
                         continue;
                     }
@@ -121,15 +128,27 @@ pub fn spawn_event_loop(
                     }
                 }
                 HookEvent::KeyRepeat(key) => {
-                    let should_fire = match last_repeat.get(&key) {
-                        Some(prev) => prev.elapsed() >= Duration::from_millis(105),
-                        None => true,
-                    };
-                    if !should_fire {
-                        continue;
-                    }
                     if let Some(binding) = state.resolve_key_binding(key) {
+                        let is_obs_vol = matches!(
+                            binding.action,
+                            Action::ObsAction {
+                                command: ObsCommand::AdjustInputVolume { .. }
+                            }
+                        );
+                        let min_interval = if is_obs_vol {
+                            Duration::from_millis(220)
+                        } else {
+                            Duration::from_millis(105)
+                        };
+                        let should_fire = match last_repeat.get(&key) {
+                            Some(prev) => prev.elapsed() >= min_interval,
+                            None => true,
+                        };
+                        if !should_fire {
+                            continue;
+                        }
                         let repeatable = binding.repeat_on_hold
+                            || is_obs_vol
                             || matches!(
                                 binding.action,
                                 Action::AudioControl {
@@ -460,7 +479,25 @@ pub fn execute_action(
                 file_path,
                 volume,
                 stop_previous,
-            } => soundboard.play(file_path, volume, stop_previous),
+                output_device,
+            } => {
+                let sb_settings = state
+                    .config
+                    .read()
+                    .map(|c| c.settings.soundboard.clone())
+                    .unwrap_or_default();
+                tokio::task::spawn_blocking(move || {
+                    soundboard.play(
+                        file_path,
+                        volume,
+                        stop_previous,
+                        output_device.as_deref(),
+                        &sb_settings,
+                    )
+                })
+                .await
+                .map_err(|e| e.to_string())?
+            }
 
             Action::StopAllSounds => {
                 soundboard.stop_all();
@@ -497,6 +534,7 @@ pub fn execute_action(
                     .map(|c| c.settings.obs.clone())
                     .unwrap_or_default();
                 let msg = obs::execute_obs_command(&obs_settings, &command).await?;
+                state.obs_refresh_notify.notify_one();
                 emit_toast(&app, "info", msg);
                 Ok(())
             }

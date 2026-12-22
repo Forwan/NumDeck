@@ -151,6 +151,7 @@ html[data-theme="light"] .bg-\[\#0b0d14\] {
   box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.05);
 }
 
+html[data-theme="light"] .bg-\[\#141722\],
 html[data-theme="light"] .bg-\[\#141824\],
 html[data-theme="light"] .bg-\[\#151925\],
 html[data-theme="light"] .bg-\[\#171b28\],
@@ -337,8 +338,10 @@ html[data-theme="light"] .text-sky-300\/80 {
   color: #0369a1 !important;
 }
 
+html[data-theme="light"] .text-emerald-100,
 html[data-theme="light"] .text-emerald-200,
 html[data-theme="light"] .text-emerald-300,
+html[data-theme="light"] .text-emerald-300\/90,
 html[data-theme="light"] .text-emerald-400 {
   color: #047857 !important;
 }
@@ -374,11 +377,18 @@ html[data-theme="light"] .text-fuchsia-300 {
   color: #a21caf !important;
 }
 
+html[data-theme="light"] .text-pink-200,
+html[data-theme="light"] .text-pink-300,
+html[data-theme="light"] .text-pink-400 {
+  color: #be185d !important;
+}
+
 html[data-theme="light"] .text-teal-200 {
   color: #0f766e !important;
 }
 
-html[data-theme="light"] select option {
+html[data-theme="light"] select option,
+html[data-theme="light"] select optgroup {
   background-color: #ffffff !important;
   color: #0f172a !important;
 }

@@ -134,6 +134,12 @@ pub fn ensure_valid_config(cfg: &mut AppConfig) {
     } else {
         cfg.settings.hud.opacity = cfg.settings.hud.opacity.clamp(0.10, 1.0);
     }
+    if cfg.settings.mobile.port < 1024 {
+        cfg.settings.mobile.port = default_mobile_port();
+    }
+    if cfg.settings.mobile.token.trim().len() < 6 {
+        cfg.settings.mobile.token = generate_mobile_token();
+    }
 }
 
 fn make_key(
@@ -386,7 +392,7 @@ pub fn default_starter_config() -> AppConfig {
         ),
     );
 
-    // Starter Page 2: Streaming & OBS
+    // Starter Page 2: Streaming & OBS Studio
     let mut page2_bindings = HashMap::new();
     page2_bindings.insert(
         NumpadKey::Num0,
@@ -405,7 +411,7 @@ pub fn default_starter_config() -> AppConfig {
         NumpadKey::Num7,
         make_key(
             "OBS Rec",
-            "CircleDot",
+            "ObsStudio",
             "#2a171c",
             "#ef4444",
             Action::ObsAction {
@@ -418,7 +424,7 @@ pub fn default_starter_config() -> AppConfig {
         NumpadKey::Num8,
         make_key(
             "OBS Live",
-            "Radio",
+            "ObsStudio",
             "#26192e",
             "#c084fc",
             Action::ObsAction {
@@ -430,13 +436,96 @@ pub fn default_starter_config() -> AppConfig {
     page2_bindings.insert(
         NumpadKey::Num9,
         make_key(
+            "Save Replay",
+            "ObsStudio",
+            "#292116",
+            "#f59e0b",
+            Action::ObsAction {
+                command: ObsCommand::SaveReplayBuffer,
+            },
+            false,
+        ),
+    );
+    page2_bindings.insert(
+        NumpadKey::Num4,
+        make_key(
             "Main Scene",
-            "Video",
+            "ObsStudio",
             "#192233",
             "#38bdf8",
             Action::ObsAction {
                 command: ObsCommand::SwitchScene {
                     scene_name: "Scene".into(),
+                },
+            },
+            false,
+        ),
+    );
+    page2_bindings.insert(
+        NumpadKey::Num5,
+        make_key(
+            "OBS Mic",
+            "Mic",
+            "#251923",
+            "#f43f5e",
+            Action::ObsAction {
+                command: ObsCommand::ToggleInputMute {
+                    input_name: "Mic/Aux".into(),
+                },
+            },
+            false,
+        ),
+    );
+    page2_bindings.insert(
+        NumpadKey::Num6,
+        make_key(
+            "Virtual Cam",
+            "Camera",
+            "#142622",
+            "#10b981",
+            Action::ObsAction {
+                command: ObsCommand::ToggleVirtualCam,
+            },
+            false,
+        ),
+    );
+    page2_bindings.insert(
+        NumpadKey::Num1,
+        make_key(
+            "Studio Cut",
+            "Sparkles",
+            "#16262e",
+            "#22d3ee",
+            Action::ObsAction {
+                command: ObsCommand::TriggerTransition,
+            },
+            false,
+        ),
+    );
+    page2_bindings.insert(
+        NumpadKey::Num2,
+        make_key(
+            "Pause Rec",
+            "Pause",
+            "#262118",
+            "#fbbf24",
+            Action::ObsAction {
+                command: ObsCommand::ToggleRecordPause,
+            },
+            false,
+        ),
+    );
+    page2_bindings.insert(
+        NumpadKey::Num3,
+        make_key(
+            "OBS Shot",
+            "Image",
+            "#142629",
+            "#14b8a6",
+            Action::ObsAction {
+                command: ObsCommand::TakeSourceScreenshot {
+                    source_name: "".into(),
+                    file_path: None,
                 },
             },
             false,
@@ -751,6 +840,21 @@ mod tests {
                 step: Some(4),
                 value: None,
                 target: AudioTarget::MixerActive,
+            }
+        );
+    }
+
+    #[test]
+    fn legacy_play_sound_without_output_device_deserializes_cleanly() {
+        let legacy = r#"{"type":"play_sound","file_path":"C:\\sfx\\horn.mp3","volume":0.9,"stop_previous":true}"#;
+        let parsed: Action = serde_json::from_str(legacy).expect("deserialize legacy play_sound");
+        assert_eq!(
+            parsed,
+            Action::PlaySound {
+                file_path: "C:\\sfx\\horn.mp3".into(),
+                volume: 0.9,
+                stop_previous: true,
+                output_device: None,
             }
         );
     }

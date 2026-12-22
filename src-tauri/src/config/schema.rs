@@ -153,11 +153,113 @@ pub enum SystemPowerCommand {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum ObsCommand {
-    SwitchScene { scene_name: String },
-    ToggleRecord,
+    // Scenes & Studio Mode
+    SwitchScene {
+        scene_name: String,
+    },
+    SetPreviewScene {
+        scene_name: String,
+    },
+    TriggerTransition,
+    ToggleStudioMode,
+    SetTransition {
+        transition_name: String,
+        #[serde(default)]
+        duration_ms: Option<u32>,
+    },
+
+    // Streaming & Recording
     ToggleStream,
-    ToggleInputMute { input_name: String },
-    ToggleSceneItem { scene_name: String, item_name: String },
+    StartStream,
+    StopStream,
+    ToggleRecord,
+    StartRecord,
+    StopRecord,
+    ToggleRecordPause,
+    SplitRecordFile,
+    CreateRecordChapter {
+        #[serde(default)]
+        chapter_name: Option<String>,
+    },
+
+    // Replay Buffer & Virtual Camera
+    ToggleReplayBuffer,
+    SaveReplayBuffer,
+    ToggleVirtualCam,
+
+    // OBS Audio Mixer
+    ToggleInputMute {
+        input_name: String,
+    },
+    SetInputMute {
+        input_name: String,
+        muted: bool,
+    },
+    AdjustInputVolume {
+        input_name: String,
+        delta_db: f64,
+    },
+    SetInputVolume {
+        input_name: String,
+        volume_db: f64,
+    },
+    SetInputMonitorType {
+        input_name: String,
+        monitor_type: String,
+    },
+
+    // Sources, Scene Items, Filters, Media & Text
+    ToggleSceneItem {
+        scene_name: String,
+        item_name: String,
+    },
+    SetSceneItemEnabled {
+        scene_name: String,
+        item_name: String,
+        enabled: bool,
+    },
+    ToggleSourceFilter {
+        source_name: String,
+        filter_name: String,
+    },
+    SetSourceFilterEnabled {
+        source_name: String,
+        filter_name: String,
+        enabled: bool,
+    },
+    MediaAction {
+        input_name: String,
+        media_action: String,
+    },
+    RefreshBrowserSource {
+        input_name: String,
+    },
+    SetTextSource {
+        input_name: String,
+        text: String,
+    },
+    TakeSourceScreenshot {
+        #[serde(default)]
+        source_name: String,
+        #[serde(default)]
+        file_path: Option<String>,
+    },
+
+    // Profiles, Collections, Hotkeys & Custom Request
+    SwitchProfile {
+        profile_name: String,
+    },
+    SwitchSceneCollection {
+        collection_name: String,
+    },
+    TriggerHotkey {
+        hotkey_name: String,
+    },
+    RawRequest {
+        request_type: String,
+        #[serde(default)]
+        request_data_json: Option<String>,
+    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -218,6 +320,10 @@ pub enum Action {
         volume: f32,
         #[serde(default)]
         stop_previous: bool,
+        /// Optional per-key output device override (`None` = use global Soundboard routing;
+        /// `Some("__default__")` = local Windows Default Speaker only; `Some(name)` = specific device).
+        #[serde(default)]
+        output_device: Option<String>,
     },
     StopAllSounds,
     ShellCommand {
@@ -499,6 +605,71 @@ impl Default for ObsSettings {
     }
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct SoundboardSettings {
+    /// Primary playback device for Soundboard SFX (`None` = Windows Default Speaker).
+    /// Select a Virtual Audio Cable (e.g. `CABLE Input (VB-Audio Virtual Cable)`) to route SFX to Discord / Game Voice Chat.
+    #[serde(default)]
+    pub output_device: Option<String>,
+    /// Also play a local monitor copy to headphones/speakers so you hear your own SFX when routing to a virtual mic.
+    #[serde(default = "default_true")]
+    pub monitor_enabled: bool,
+    /// Local monitor output device (`None` = Windows Default Speaker). Automatically skipped if identical to `output_device`.
+    #[serde(default)]
+    pub monitor_device: Option<String>,
+    /// Relative monitor volume multiplier (`0.0..=1.5`, default `0.85`).
+    #[serde(default = "default_sound_volume")]
+    pub monitor_volume: f32,
+}
+
+impl Default for SoundboardSettings {
+    fn default() -> Self {
+        Self {
+            output_device: None,
+            monitor_enabled: true,
+            monitor_device: None,
+            monitor_volume: default_sound_volume(),
+        }
+    }
+}
+
+pub fn default_mobile_port() -> u16 {
+    8765
+}
+
+pub fn generate_mobile_token() -> String {
+    const ALPHABET: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    let bytes = *uuid::Uuid::new_v4().as_bytes();
+    let mut out = String::with_capacity(8);
+    for b in bytes.iter().take(8) {
+        out.push(ALPHABET[(*b as usize) % ALPHABET.len()] as char);
+    }
+    out
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct MobileSettings {
+    #[serde(default)]
+    pub enabled: bool,
+    #[serde(default = "default_mobile_port")]
+    pub port: u16,
+    #[serde(default = "generate_mobile_token")]
+    pub token: String,
+    #[serde(default)]
+    pub preferred_ip: Option<String>,
+}
+
+impl Default for MobileSettings {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            port: default_mobile_port(),
+            token: generate_mobile_token(),
+            preferred_ip: None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum ThemeMode {
@@ -531,6 +702,10 @@ pub struct AppSettings {
     pub keyboard: KeyboardSettings,
     pub hud: HudSettings,
     pub obs: ObsSettings,
+    #[serde(default)]
+    pub soundboard: SoundboardSettings,
+    #[serde(default)]
+    pub mobile: MobileSettings,
 }
 
 impl Default for AppSettings {
@@ -547,6 +722,8 @@ impl Default for AppSettings {
             keyboard: KeyboardSettings::default(),
             hud: HudSettings::default(),
             obs: ObsSettings::default(),
+            soundboard: SoundboardSettings::default(),
+            mobile: MobileSettings::default(),
         }
     }
 }

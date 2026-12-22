@@ -52,6 +52,7 @@ import {
   Link,
   Lock,
   Mail,
+  Maximize2,
   MessageSquare,
   Mic,
   MicOff,
@@ -96,12 +97,23 @@ import {
   Webhook,
   Wifi,
   Wrench,
+  X,
   Youtube,
   Zap,
-  type LucideIcon,
 } from "lucide-react";
+import type { ComponentType, CSSProperties } from "react";
+import { ObsIcon, ObsSolidIcon } from "../components/ObsIcon";
 
-export const ICON_REGISTRY: Record<string, LucideIcon> = {
+export type DeckIconComponent = ComponentType<{
+  size?: number | string;
+  style?: CSSProperties;
+  className?: string;
+  strokeWidth?: number;
+}>;
+
+export const ICON_REGISTRY: Record<string, DeckIconComponent> = {
+  ObsStudio: ObsIcon,
+  ObsStudioSolid: ObsSolidIcon,
   Play,
   Pause,
   Square,
@@ -162,6 +174,7 @@ export const ICON_REGISTRY: Record<string, LucideIcon> = {
   Search,
   Edit3,
   Trash2,
+  X,
   Plus,
   Check,
   RefreshCw,
@@ -169,6 +182,7 @@ export const ICON_REGISTRY: Record<string, LucideIcon> = {
   Upload,
   Layers,
   LayoutGrid,
+  Maximize2,
   Sliders,
   Settings,
   Wrench,

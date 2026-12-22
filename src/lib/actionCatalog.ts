@@ -292,6 +292,7 @@ export const ACTION_CATALOG: ActionTemplate[] = [
         file_path: "",
         volume: 0.85,
         stop_previous: false,
+        output_device: null,
       }),
   },
   {
@@ -375,21 +376,101 @@ export const ACTION_CATALOG: ActionTemplate[] = [
       }),
   },
 
-  // Streaming & Integrations
+  // Streaming & OBS Studio
+  {
+    id: "obs_scene",
+    category: "streaming",
+    titleId: "OBS: Ganti Scene",
+    titleEn: "OBS: Switch Scene",
+    descId: "Pindah Scene Program / Preview / Studio Transition",
+    descEn: "Switch Program/Preview Scene or Studio Transition",
+    lucideIcon: "ObsStudio",
+    bgColor: "#172233",
+    accentColor: "#38bdf8",
+    createBinding: () =>
+      binding("Scene", "ObsStudio", "#172233", "#38bdf8", {
+        type: "obs_action",
+        command: { op: "switch_scene", scene_name: "Scene" },
+      }),
+  },
   {
     id: "obs_action",
     category: "streaming",
-    titleId: "OBS Studio",
-    titleEn: "OBS Studio",
-    descId: "Ganti Scene, Record, Stream, Mute/Toggle Source",
-    descEn: "Switch Scene, Record, Stream, Mute/Source via WS v5",
-    lucideIcon: "Video",
+    titleId: "OBS: Record / Live Stream",
+    titleEn: "OBS: Record / Live Stream",
+    descId: "Start/Stop/Pause Recording, Split File, Chapter, Live Stream",
+    descEn: "Start/Stop/Pause Recording, Split, Chapter, Go Live",
+    lucideIcon: "ObsStudio",
     bgColor: "#271722",
     accentColor: "#ef4444",
     createBinding: () =>
-      binding("OBS", "Video", "#271722", "#ef4444", {
+      binding("OBS Rec", "ObsStudio", "#271722", "#ef4444", {
         type: "obs_action",
         command: { op: "toggle_record" },
+      }),
+  },
+  {
+    id: "obs_replay",
+    category: "streaming",
+    titleId: "OBS: Replay Clip & Virtual Cam",
+    titleEn: "OBS: Replay & Virtual Cam",
+    descId: "Simpan Replay Buffer instan atau toggle Virtual Camera",
+    descEn: "Instant Save Replay Buffer or Toggle Virtual Camera",
+    lucideIcon: "ObsStudio",
+    bgColor: "#292116",
+    accentColor: "#f59e0b",
+    createBinding: () =>
+      binding("Save Clip", "ObsStudio", "#292116", "#f59e0b", {
+        type: "obs_action",
+        command: { op: "save_replay_buffer" },
+      }),
+  },
+  {
+    id: "obs_audio",
+    category: "streaming",
+    titleId: "OBS: Audio Mixer & Volume",
+    titleEn: "OBS: Audio Mixer & Volume",
+    descId: "Mute, atur volume ±dB (tahan tombol), atau Monitor Audio OBS",
+    descEn: "Mute, adjust ±dB gain (hold-to-repeat), or Monitor mode",
+    lucideIcon: "ObsStudio",
+    bgColor: "#251923",
+    accentColor: "#f43f5e",
+    createBinding: () =>
+      binding("OBS Mic", "ObsStudio", "#251923", "#f43f5e", {
+        type: "obs_action",
+        command: { op: "toggle_input_mute", input_name: "Mic/Aux" },
+      }),
+  },
+  {
+    id: "obs_source_filter",
+    category: "streaming",
+    titleId: "OBS: Source, Filter & Browser",
+    titleEn: "OBS: Source, Filter & Browser",
+    descId: "Toggle Webcam/Overlay, Filter (Blur/Voice), Refresh Alert, Teks",
+    descEn: "Toggle Source, Filter, Refresh Browser Alert, or Text",
+    lucideIcon: "ObsStudio",
+    bgColor: "#142622",
+    accentColor: "#10b981",
+    createBinding: () =>
+      binding("OBS Source", "ObsStudio", "#142622", "#10b981", {
+        type: "obs_action",
+        command: { op: "toggle_scene_item", scene_name: "", item_name: "Webcam" },
+      }),
+  },
+  {
+    id: "obs_pro",
+    category: "streaming",
+    titleId: "OBS: Studio, Media & Hotkey",
+    titleEn: "OBS: Studio, Media & Hotkey",
+    descId: "Studio Cut, Media Player, Screenshot, Profil, Hotkey, Custom WS",
+    descEn: "Studio Cut, Media, Screenshot, Profile, Hotkey & Raw WS",
+    lucideIcon: "ObsStudio",
+    bgColor: "#221a36",
+    accentColor: "#a855f7",
+    createBinding: () =>
+      binding("Studio Cut", "ObsStudio", "#221a36", "#a855f7", {
+        type: "obs_action",
+        command: { op: "trigger_transition" },
       }),
   },
   {

@@ -1,8 +1,10 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { Droplet, Lock, LockOpen, Maximize2, Minus, Pin, PinOff, X } from "lucide-react";
+import { Droplet, Lock, LockOpen, Maximize2, Minus, Pin, PinOff, Smartphone, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { DeckKeyTile } from "../components/DeckKeyTile";
+import { ObsIcon } from "../components/ObsIcon";
 import { VolumeMeterBar } from "../components/VolumeMeterBar";
+import { formatDurationCompact } from "../lib/obsStatus";
 import {
   FUNCTION_ROW_NAV_KEYS,
   FUNCTION_ROW_TOP_KEYS,
@@ -423,6 +425,39 @@ export function HudApp() {
                   </span>
                 </span>
               )}
+              {snapshot.obs_status?.connected &&
+                (snapshot.obs_status.streaming || snapshot.obs_status.recording) && (
+                  <span
+                    className={`ml-0.5 flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 font-mono text-[9px] font-bold ${
+                      snapshot.obs_status.recording && snapshot.obs_status.recording_paused
+                        ? "bg-amber-500/25 text-amber-200"
+                        : "bg-rose-500/25 text-rose-200"
+                    }`}
+                  >
+                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-rose-400" />
+                    <span>
+                      {snapshot.obs_status.streaming
+                        ? `LIVE ${formatDurationCompact(snapshot.obs_status.stream_seconds)}`
+                        : `${snapshot.obs_status.recording_paused ? "PAUSE" : "REC"} ${formatDurationCompact(
+                            snapshot.obs_status.record_seconds
+                          )}`}
+                    </span>
+                  </span>
+                )}
+              {snapshot.mobile_status?.running &&
+                snapshot.mobile_status.connected_clients > 0 && (
+                  <span
+                    title={
+                      lang === "en"
+                        ? `Phone connected (${snapshot.mobile_status.connected_clients})`
+                        : `HP tersambung (${snapshot.mobile_status.connected_clients})`
+                    }
+                    className="ml-0.5 flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/20 px-1.5 py-0.5 font-mono text-[9px] font-bold text-emerald-300"
+                  >
+                    <Smartphone size={9} />
+                    <span>{snapshot.mobile_status.connected_clients}</span>
+                  </span>
+                )}
             </div>
           </div>
 
@@ -607,6 +642,39 @@ export function HudApp() {
                   ? `/ ${snapshot.folder_breadcrumbs[snapshot.folder_breadcrumbs.length - 1].name}`
                   : `· P${snapshot.active_page_index + 1}`}
               </span>
+              {snapshot.obs_status?.connected &&
+                (snapshot.obs_status.streaming || snapshot.obs_status.recording) &&
+                currentW >= 360 && (
+                  <span
+                    title="OBS Studio Live Status"
+                    className={`ml-1 flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 font-mono text-[9px] font-bold leading-none ${
+                      snapshot.obs_status.recording && snapshot.obs_status.recording_paused
+                        ? "bg-amber-500/25 text-amber-200"
+                        : "bg-rose-500/25 text-rose-200"
+                    }`}
+                  >
+                    <ObsIcon size={9} />
+                    <span>
+                      {snapshot.obs_status.streaming
+                        ? formatDurationCompact(snapshot.obs_status.stream_seconds)
+                        : formatDurationCompact(snapshot.obs_status.record_seconds)}
+                    </span>
+                  </span>
+                )}
+              {snapshot.mobile_status?.running &&
+                snapshot.mobile_status.connected_clients > 0 && (
+                  <span
+                    title={
+                      lang === "en"
+                        ? `Phone connected (${snapshot.mobile_status.connected_clients})`
+                        : `HP tersambung (${snapshot.mobile_status.connected_clients})`
+                    }
+                    className="ml-1 flex shrink-0 items-center gap-0.5 rounded-full bg-emerald-500/20 px-1.5 py-0.5 font-mono text-[9px] font-bold leading-none text-emerald-300"
+                  >
+                    <Smartphone size={9} />
+                    <span>{snapshot.mobile_status.connected_clients}</span>
+                  </span>
+                )}
             </div>
           </div>
 
@@ -785,6 +853,7 @@ export function HudApp() {
                 speakerVolume={snapshot.speaker_volume}
                 audioSessions={snapshot.audio_sessions}
                 selectedAudioApp={snapshot.selected_audio_app}
+                obsStatus={snapshot.obs_status}
                 lang={lang}
                 compact
                 hudScale={visualScale}

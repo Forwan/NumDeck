@@ -53,11 +53,80 @@ export type ShellKind = "power_shell" | "cmd";
 export type SystemPowerCommand = "lock" | "sleep" | "screenshot" | "show_desktop";
 
 export type ObsCommand =
+  // Scenes & Studio Mode
   | { op: "switch_scene"; scene_name: string }
-  | { op: "toggle_record" }
+  | { op: "set_preview_scene"; scene_name: string }
+  | { op: "trigger_transition" }
+  | { op: "toggle_studio_mode" }
+  | { op: "set_transition"; transition_name: string; duration_ms?: number | null }
+  // Streaming & Recording
   | { op: "toggle_stream" }
+  | { op: "start_stream" }
+  | { op: "stop_stream" }
+  | { op: "toggle_record" }
+  | { op: "start_record" }
+  | { op: "stop_record" }
+  | { op: "toggle_record_pause" }
+  | { op: "split_record_file" }
+  | { op: "create_record_chapter"; chapter_name?: string | null }
+  // Replay Buffer & Virtual Camera
+  | { op: "toggle_replay_buffer" }
+  | { op: "save_replay_buffer" }
+  | { op: "toggle_virtual_cam" }
+  // OBS Audio Mixer
   | { op: "toggle_input_mute"; input_name: string }
-  | { op: "toggle_scene_item"; scene_name: string; item_name: string };
+  | { op: "set_input_mute"; input_name: string; muted: boolean }
+  | { op: "adjust_input_volume"; input_name: string; delta_db: number }
+  | { op: "set_input_volume"; input_name: string; volume_db: number }
+  | { op: "set_input_monitor_type"; input_name: string; monitor_type: string }
+  // Sources, Scene Items, Filters, Media & Text
+  | { op: "toggle_scene_item"; scene_name: string; item_name: string }
+  | { op: "set_scene_item_enabled"; scene_name: string; item_name: string; enabled: boolean }
+  | { op: "toggle_source_filter"; source_name: string; filter_name: string }
+  | { op: "set_source_filter_enabled"; source_name: string; filter_name: string; enabled: boolean }
+  | { op: "media_action"; input_name: string; media_action: string }
+  | { op: "refresh_browser_source"; input_name: string }
+  | { op: "set_text_source"; input_name: string; text: string }
+  | { op: "take_source_screenshot"; source_name: string; file_path?: string | null }
+  // Profiles, Collections, Hotkeys & Custom Request
+  | { op: "switch_profile"; profile_name: string }
+  | { op: "switch_scene_collection"; collection_name: string }
+  | { op: "trigger_hotkey"; hotkey_name: string }
+  | { op: "raw_request"; request_type: string; request_data_json?: string | null };
+
+export interface ObsInputInfo {
+  name: string;
+  kind: string;
+}
+
+export interface ObsSceneItemInfo {
+  id: number;
+  source_name: string;
+  enabled: boolean;
+}
+
+export interface ObsFilterInfo {
+  name: string;
+  kind: string;
+  enabled: boolean;
+}
+
+export interface ObsMetadata {
+  obs_version: string;
+  ws_version: string;
+  current_scene: string | null;
+  current_preview_scene: string | null;
+  studio_mode_enabled: boolean;
+  scenes: string[];
+  inputs: ObsInputInfo[];
+  transitions: string[];
+  current_transition: string | null;
+  profiles: string[];
+  current_profile: string | null;
+  scene_collections: string[];
+  current_scene_collection: string | null;
+  hotkeys: string[];
+}
 
 export type PageTarget =
   | { mode: "next" }
@@ -84,7 +153,13 @@ export type Action =
       value?: number | null;
       target?: AudioTarget;
     }
-  | { type: "play_sound"; file_path: string; volume: number; stop_previous: boolean }
+  | {
+      type: "play_sound";
+      file_path: string;
+      volume: number;
+      stop_previous: boolean;
+      output_device?: string | null;
+    }
   | { type: "stop_all_sounds" }
   | { type: "shell_command"; shell: ShellKind; command: string; hidden: boolean }
   | { type: "http_webhook"; method: string; url: string; headers: [string, string][]; body?: string | null }
@@ -190,6 +265,43 @@ export interface ObsSettings {
   password: string;
 }
 
+export interface SoundboardSettings {
+  output_device: string | null;
+  monitor_enabled: boolean;
+  monitor_device: string | null;
+  monitor_volume: number;
+}
+
+export interface AudioOutputDeviceInfo {
+  name: string;
+  is_default: boolean;
+  is_virtual: boolean;
+}
+
+export interface LocalIpInfo {
+  ip: string;
+  adapter_name: string;
+  description?: string;
+  is_primary: boolean;
+  is_virtual: boolean;
+  is_usb_tether?: boolean;
+}
+
+export interface MobileSettings {
+  enabled: boolean;
+  port: number;
+  token: string;
+  preferred_ip: string | null;
+}
+
+export interface MobileRuntimeStatus {
+  running: boolean;
+  port: number;
+  connected_clients: number;
+  last_error: string | null;
+  ips: LocalIpInfo[];
+}
+
 export type Lang = "id" | "en";
 export type ThemeMode = "dark" | "light" | "system";
 
@@ -205,6 +317,8 @@ export interface AppSettings {
   keyboard: KeyboardSettings;
   hud: HudSettings;
   obs: ObsSettings;
+  soundboard?: SoundboardSettings;
+  mobile?: MobileSettings;
 }
 
 export interface AppConfig {
@@ -233,6 +347,25 @@ export interface FrontendStateSnapshot {
   speaker_volume: number;
   selected_audio_app: string | null;
   audio_sessions: AudioAppSession[];
+  obs_status?: ObsLiveStatus;
+  mobile_status?: MobileRuntimeStatus;
+}
+
+export interface ObsLiveStatus {
+  connected: boolean;
+  streaming: boolean;
+  recording: boolean;
+  recording_paused: boolean;
+  record_seconds: number;
+  stream_seconds: number;
+  replay_buffer_active: boolean;
+  virtual_cam_active: boolean;
+  studio_mode_enabled: boolean;
+  current_scene: string | null;
+  current_preview_scene: string | null;
+  muted_inputs: Record<string, boolean>;
+  scene_items_enabled: Record<string, Record<string, boolean>>;
+  filters_enabled: Record<string, Record<string, boolean>>;
 }
 
 export interface KeyStateEvent {

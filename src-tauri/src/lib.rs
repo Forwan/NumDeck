@@ -1,5 +1,6 @@
 pub mod actions;
 pub mod commands;
+pub mod companion;
 pub mod config;
 pub mod hook;
 pub mod hud;
@@ -8,6 +9,7 @@ pub mod state;
 pub mod tray;
 
 use actions::soundboard::SoundboardHandle;
+use companion::MobileServerController;
 use hook::HookHandle;
 use hud::HudController;
 use state::AppState;
@@ -25,13 +27,16 @@ pub fn run() {
     let app_state = Arc::new(AppState::new(loaded_config, initial_numlock));
     let soundboard = SoundboardHandle::spawn();
     let hud_controller = Arc::new(HudController::new());
+    let mobile_controller = Arc::new(MobileServerController::new());
 
     let state_for_setup = app_state.clone();
     let sb_for_setup = soundboard.clone();
     let hud_for_setup = hud_controller.clone();
+    let mobile_for_setup = mobile_controller.clone();
     let state_for_window = app_state.clone();
     let state_for_run = app_state.clone();
     let hud_for_window = hud_controller.clone();
+    let mobile_for_run = mobile_controller.clone();
 
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
@@ -45,6 +50,7 @@ pub fn run() {
         .manage(app_state)
         .manage(soundboard)
         .manage(hud_controller)
+        .manage(mobile_controller)
         .invoke_handler(tauri::generate_handler![
             commands::get_state,
             commands::save_config,
@@ -65,6 +71,12 @@ pub fn run() {
             commands::set_selected_audio_app,
             commands::set_app_audio_volume,
             commands::toggle_app_audio_mute,
+            commands::list_soundboard_devices,
+            commands::test_soundboard_routing,
+            commands::stop_all_sounds,
+            commands::get_mobile_status,
+            commands::regenerate_mobile_token,
+            commands::open_mobile_firewall,
             commands::list_running_apps,
             commands::import_custom_icon,
             commands::extract_app_icon,
@@ -77,6 +89,10 @@ pub fn run() {
             commands::reset_all_config,
             commands::test_obs_connection,
             commands::get_obs_scenes,
+            commands::get_obs_metadata,
+            commands::get_obs_scene_items,
+            commands::get_obs_source_filters,
+            commands::refresh_obs_status,
             commands::set_hud_mode,
             commands::hide_hud,
             commands::show_hud,
@@ -138,6 +154,7 @@ pub fn run() {
             // and completely pauses WASAPI/COM polling (0% CPU) when hidden in System Tray.
             let state_audio = state_for_setup.clone();
             let handle_audio = handle.clone();
+            let mobile_audio = mobile_for_setup.clone();
             tauri::async_runtime::spawn(async move {
                 let mut first = true;
                 let mut was_hidden = false;
@@ -149,7 +166,8 @@ pub fn run() {
                         || handle_audio
                             .get_webview_window("hud")
                             .map(|w| perf::is_window_visible_raw(&w))
-                            .unwrap_or(false);
+                            .unwrap_or(false)
+                        || mobile_audio.connected_count() > 0;
 
                     if !any_ui_visible && !first {
                         was_hidden = true;
@@ -186,6 +204,7 @@ pub fn run() {
                             first = false;
                             was_hidden = false;
                             let snapshot = state_audio.build_snapshot();
+                            mobile_audio.broadcast_state(&snapshot);
                             let _ = tauri::Emitter::emit(
                                 &handle_audio,
                                 "numdeck://state-updated",
@@ -194,6 +213,91 @@ pub fn run() {
                         }
                     }
                     tokio::time::sleep(std::time::Duration::from_millis(1000)).await;
+                }
+            });
+
+            // Adaptive OBS live status poller:
+            // Pauses completely while hidden in System Tray or when no OBS keys are configured,
+            // wakes instantly on any OBS button press/config change, and ticks every 1000ms while
+            // connected so REC/LIVE timers, active scenes, mute badges, and source states stay live.
+            let state_obs = state_for_setup.clone();
+            let handle_obs = handle.clone();
+            let mobile_obs = mobile_for_setup.clone();
+            tauri::async_runtime::spawn(async move {
+                loop {
+                    let any_ui_visible = handle_obs
+                        .get_webview_window("main")
+                        .map(|w| perf::is_window_visible_raw(&w))
+                        .unwrap_or(false)
+                        || handle_obs
+                            .get_webview_window("hud")
+                            .map(|w| perf::is_window_visible_raw(&w))
+                            .unwrap_or(false)
+                        || mobile_obs.connected_count() > 0;
+
+                    let (obs_settings, targets, currently_connected) = {
+                        let cfg = state_obs.config.read().ok();
+                        let targets = cfg
+                            .as_ref()
+                            .map(|c| actions::obs::collect_obs_watch_targets(c))
+                            .unwrap_or_default();
+                        let obs_settings = cfg
+                            .map(|c| c.settings.obs.clone())
+                            .unwrap_or_default();
+                        let connected = state_obs
+                            .runtime
+                            .read()
+                            .map(|rt| rt.obs_status.connected)
+                            .unwrap_or(false);
+                        (obs_settings, targets, connected)
+                    };
+
+                    if !any_ui_visible || !targets.has_any_obs {
+                        if currently_connected {
+                            if let Ok(mut rt) = state_obs.runtime.write() {
+                                rt.obs_status = actions::obs::ObsLiveStatus::default();
+                            }
+                        }
+                        tokio::select! {
+                            _ = state_obs.obs_refresh_notify.notified() => {},
+                            _ = tokio::time::sleep(std::time::Duration::from_millis(2000)) => {},
+                        }
+                        continue;
+                    }
+
+                    let next_status =
+                        actions::obs::fetch_obs_live_status(&obs_settings, &targets).await;
+                    let is_connected = next_status.connected;
+
+                    let changed = if let Ok(mut rt) = state_obs.runtime.write() {
+                        if rt.obs_status != next_status {
+                            rt.obs_status = next_status;
+                            true
+                        } else {
+                            false
+                        }
+                    } else {
+                        false
+                    };
+
+                    if changed {
+                        let snapshot = state_obs.build_snapshot();
+                        mobile_obs.broadcast_state(&snapshot);
+                        let _ = tauri::Emitter::emit(
+                            &handle_obs,
+                            "numdeck://state-updated",
+                            snapshot,
+                        );
+                    }
+
+                    let interval_ms = if is_connected { 1000 } else { 2500 };
+                    tokio::select! {
+                        _ = state_obs.obs_refresh_notify.notified() => {
+                            // Tiny settle delay so OBS finishes state transitions before query
+                            tokio::time::sleep(std::time::Duration::from_millis(75)).await;
+                        },
+                        _ = tokio::time::sleep(std::time::Duration::from_millis(interval_ms)) => {},
+                    }
                 }
             });
 
@@ -211,6 +315,14 @@ pub fn run() {
             let hook_handle = hook::start_hook(state_for_setup.clone(), tx);
             hook_handle.start_bridge();
             app.manage(HookGuard(Mutex::new(Some(hook_handle))));
+
+            // Start Mobile Companion LAN server if enabled in config (otherwise populates IP list lazily)
+            mobile_for_setup.sync_from_config(
+                &handle,
+                &state_for_setup,
+                &sb_for_setup,
+                &hud_for_setup,
+            );
 
             // Spawn async action dispatcher
             actions::spawn_event_loop(
@@ -243,6 +355,7 @@ pub fn run() {
             }
         }
         RunEvent::Exit => {
+            mobile_for_run.stop();
             if let Some(guard) = app_handle.try_state::<HookGuard>() {
                 if let Ok(mut slot) = guard.0.lock() {
                     if let Some(h) = slot.take() {

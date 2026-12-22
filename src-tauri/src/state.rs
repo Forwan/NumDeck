@@ -1,10 +1,13 @@
 use crate::actions::audio::AudioAppSession;
+use crate::actions::obs::ObsLiveStatus;
+use crate::companion::MobileRuntimeStatus;
 use crate::config::schema::*;
 use crate::hook::numpad::{map_vk_to_numpad, pack_custom_hotkey};
 use serde::Serialize;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicU8, Ordering};
-use std::sync::RwLock;
+use std::sync::{Arc, RwLock};
+use tokio::sync::Notify;
 
 #[derive(Debug, Clone, Default)]
 pub struct TargetDeviceFilter {
@@ -45,6 +48,8 @@ pub struct RuntimeNav {
     pub speaker_volume: u8,
     pub selected_audio_app: Option<String>,
     pub audio_sessions: Vec<AudioAppSession>,
+    pub obs_status: ObsLiveStatus,
+    pub mobile_status: MobileRuntimeStatus,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -68,12 +73,15 @@ pub struct FrontendStateSnapshot {
     pub speaker_volume: u8,
     pub selected_audio_app: Option<String>,
     pub audio_sessions: Vec<AudioAppSession>,
+    pub obs_status: ObsLiveStatus,
+    pub mobile_status: MobileRuntimeStatus,
 }
 
 pub struct AppState {
     pub config: RwLock<AppConfig>,
     pub runtime: RwLock<RuntimeNav>,
     pub target_device_filter: RwLock<TargetDeviceFilter>,
+    pub obs_refresh_notify: Arc<Notify>,
 
     // Lock-free atomic state read directly inside WH_KEYBOARD_LL and WM_INPUT callbacks
     pub deck_active: AtomicBool,
@@ -120,11 +128,14 @@ impl AppState {
                 speaker_volume: 50,
                 selected_audio_app: None,
                 audio_sessions: Vec::new(),
+                obs_status: ObsLiveStatus::default(),
+                mobile_status: MobileRuntimeStatus::default(),
             }),
             target_device_filter: RwLock::new(TargetDeviceFilter {
                 device_id: config.settings.keyboard.target_device_id.clone(),
                 vid_pid: config.settings.keyboard.target_vid_pid.clone(),
             }),
+            obs_refresh_notify: Arc::new(Notify::new()),
             deck_active: AtomicBool::new(initial_active),
             numlock_on: AtomicBool::new(initial_numlock_on),
             manual_deck_override: AtomicBool::new(false),
@@ -371,6 +382,8 @@ impl AppState {
             speaker_volume: rt.speaker_volume,
             selected_audio_app: rt.selected_audio_app,
             audio_sessions: rt.audio_sessions,
+            obs_status: rt.obs_status,
+            mobile_status: rt.mobile_status,
         }
     }
 

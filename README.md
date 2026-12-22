@@ -4,20 +4,21 @@
 
 # NumDeck Wann
 
-### Turn Your Numpad or a Cheap External Keypad into a Full Windows Stream Deck
+### Turn Your Numpad, a Cheap External Keypad, or Any Android/iPhone into a Full Windows Stream Deck
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-38bdf8.svg?style=flat-square)](./LICENSE)
 [![Platform: Windows 10/11](https://img.shields.io/badge/Platform-Windows%2010%2F11-0ea5e9.svg?style=flat-square)](#installation)
 [![Built with Tauri v2](https://img.shields.io/badge/Tauri%20v2-Rust%20%2B%20React-24c8db.svg?style=flat-square)](https://v2.tauri.app/)
+[![Mobile Remote: Wi-Fi & USB](https://img.shields.io/badge/Mobile%20Remote-Android%20%26%20iPhone%20(Wi--Fi%20%2F%20USB)-8b5cf6.svg?style=flat-square)](#1-mobile-remote-android--iphone--wi-fi--lan--usb-tethering)
 [![Eco Tray RAM](https://img.shields.io/badge/Background%20Tray-~5%20MB%20RAM%20%7C%200%25%20CPU-34d399.svg?style=flat-square)](#performance-benchmarks-task-manager)
 
 <br />
 
-[![Download Installer (.exe)](https://img.shields.io/badge/Download%20Installer%20(.exe)-3.18%20MB%20(Recommended)-10b981?style=for-the-badge&logo=windows&logoColor=white)](./installer/NumDeck_0.1.0_x64-setup.exe)
-[![Download MSI](https://img.shields.io/badge/MSI%20Installer-4.77%20MB-0284c7?style=for-the-badge)](./installer/NumDeck_0.1.0_x64_en-US.msi)
-[![Download Portable](https://img.shields.io/badge/Portable%20(.exe)-11.4%20MB-6366f1?style=for-the-badge)](./installer/NumDeck_0.1.0_x64-portable.exe)
+[![Download Installer (.exe)](https://img.shields.io/badge/Download%20Installer%20(.exe)-3.39%20MB%20(Recommended)-10b981?style=for-the-badge&logo=windows&logoColor=white)](./installer/NumDeck_0.1.0_x64-setup.exe)
+[![Download MSI](https://img.shields.io/badge/MSI%20Installer-5.09%20MB-0284c7?style=for-the-badge)](./installer/NumDeck_0.1.0_x64_en-US.msi)
+[![Download Portable](https://img.shields.io/badge/Portable%20(.exe)-12.32%20MB-6366f1?style=for-the-badge)](./installer/NumDeck_0.1.0_x64-portable.exe)
 
-[Open `installer/` Folder](./installer/) · [UI Preview](#ui-preview--feature-tour) · [Button Guide](#complete-ui--button-guide) · [Performance](#performance-benchmarks-task-manager) · [Support](#support-the-project)
+[Open `installer/` Folder](./installer/) · [Mobile Remote (Wi-Fi / USB)](#1-mobile-remote-android--iphone--wi-fi--lan--usb-tethering) · [OBS & Soundboard](#2-full-obs-studio-suite-29-commands--real-time-live-status) · [UI Preview](#ui-preview--feature-tour) · [Button Guide](#complete-ui--button-guide) · [Performance](#performance-benchmarks-task-manager) · [Support](#support-the-project)
 
 [![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/Y1B72CKMS5)
 
@@ -31,13 +32,22 @@
 
 ## Why NumDeck Wann? — Budget Stream Deck Alternative
 
-A dedicated hardware Stream Deck costs **~$150 USD (Rp 2.300.000+)**. With **NumDeck Wann** (100% free & MIT open-source), you can either use your **existing keyboard's Numpad ($0)** or pair it with an inexpensive **external USB / 2.4G wireless numeric keypad (~$3–$15 USD / Rp 40.000–Rp 110.000)** and get a dedicated physical Stream Deck on your desk!
+A dedicated hardware Stream Deck costs **~$150 USD (Rp 2.300.000+)**. With **NumDeck Wann** (100% free & MIT open-source), you can use your **existing keyboard's Numpad ($0)**, your **Android / iPhone / Tablet over Wi-Fi or USB Cable ($0)**, or an inexpensive **external USB / 2.4G wireless numeric keypad (~$3–$15 USD / Rp 40.000–Rp 110.000)** and get a complete Stream Deck ecosystem on your desk!
 
-| Option | Approx. Cost | Dedicated Keys | Floating Visual HUD | Per-App Audio Mixer | OBS & Macros |
+| Option | Approx. Cost | Dedicated Keys | Floating HUD / Touch | Per-App Audio Mixer | OBS (29 cmds) & Soundboard |
 |---|---:|---:|:---:|:---:|:---:|
 | **Hardware Stream Deck (15-key)** | ~$150 (`Rp 2.300.000+`) | 15 | Built-in LCD | Plugin | Yes |
-| **NumDeck Wann + External USB/2.4G Numpad** | **~$3–$15 (`Rp 40k–110k`)** | **17** *(incl. NumLock)* | **Yes (Overlay HUD)** | **Built-in (WASAPI)** | **Yes** |
-| **NumDeck Wann + Built-in Numpad / 2nd KB** | **$0 (Free)** | **16–17** | **Yes (Overlay HUD)** | **Built-in (WASAPI)** | **Yes** |
+| **NumDeck Wann + External USB/2.4G Numpad** | **~$3–$15 (`Rp 40k–110k`)** | **17** *(incl. NumLock)* | **Yes (Overlay HUD)** | **Built-in (WASAPI)** | **Built-in + Virtual Mic** |
+| **NumDeck Wann + Android / iPhone (Wi-Fi or USB)** | **$0 (Free)** | **17 Touch Keys** *(Portrait & XL)* | **Fullscreen Touch PWA** | **Built-in Drawer** | **Built-in + Live Status** |
+| **NumDeck Wann + Built-in Numpad / 2nd KB** | **$0 (Free)** | **16–17** | **Yes (Overlay HUD)** | **Built-in (WASAPI)** | **Built-in + Virtual Mic** |
+
+### Live Look — Desktop UI, Floating HUD & Mobile Browser
+
+Live preview of **NumDeck Wann** running on PC alongside a phone as a touch Stream Deck. **Only a single monitor is needed** (the dual-monitor setup shown below is completely optional), and the Mobile Deck runs directly in the browser on **Android, iPhone, or any tablet — no app or APK install required**, as long as both devices are on the **same Wi-Fi network** or connected via a **USB cable**:
+
+<div align="center">
+  <img src="docs/images/real-setup-desktop-android.jpg" alt="Live preview of NumDeck Wann Desktop UI, Floating Overlay HUD, and Mobile Browser Touch Deck" width="92%" />
+</div>
 
 ### Recommended Low-Cost External Numpads
 
@@ -56,7 +66,92 @@ Any standard **18-key USB or 2.4GHz Wireless Numeric Keypad** works out of the b
 
 ## UI Preview & Feature Tour
 
-### 1. Visual Studio Editor — Dark Mode & Liquid Glass Light Mode
+### 1. Mobile Remote (Android & iPhone — Wi-Fi / LAN & USB Tethering)
+
+Turn any **Android phone, iPhone, or tablet** into a responsive **Touch Stream Deck** — **no app store or APK installation required** (runs directly in your mobile browser and supports fullscreen *Add to Home Screen*):
+
+- **Two Connection Modes:** Connect over local **Wi-Fi / LAN** OR directly via a **USB Data Cable (USB Tethering)** — auto-detects Android RNDIS/NCM and iPhone *Apple Mobile Device Ethernet* adapters (works even with **Mobile Data turned OFF**, using **0 cellular data**!).
+- **Adaptive Touch Layouts:** **4×5 Numpad Portrait** on phones and **6×3 Stream Deck XL Landscape** on sideways phones & tablets — complete with haptic feedback, hold-to-repeat volume buttons, Wake Lock (screen stays awake), Fullscreen mode, Dark / Liquid Glass themes, and a built-in **Audio Mixer Drawer**.
+- **Real-Time Sync & Live Indicators:** Desktop TopBar (`● Mobile · 1`), Deck Chassis, Overlay HUD (`📱 1`), System Tray, and Toast notifications show live connected phone counts. Protected by a local 8-character **Pairing PIN** with **0% cloud dependency** and **0% CPU when disabled**.
+
+<div align="center">
+<table>
+  <tr>
+    <td align="center" valign="bottom">
+      <b>Mobile Portrait (4×5 Numpad)</b><br /><br />
+      <img src="docs/images/mobile-ui-portrait.png" alt="NumDeck Mobile Touch Deck — Portrait 4x5 Layout" width="215" />
+    </td>
+    <td align="center" valign="bottom">
+      <b>Mobile Landscape (6×3 Stream Deck XL)</b><br /><br />
+      <img src="docs/images/mobile-ui-landscape.png" alt="NumDeck Mobile Touch Deck — Landscape 6x3 XL Layout" width="540" />
+    </td>
+  </tr>
+</table>
+</div>
+
+<details>
+<summary><b>View Settings → Mobile Remote Screenshots (Wi-Fi QR Pairing &amp; USB Cable Tethering)</b></summary>
+<br />
+<div align="center">
+<table>
+  <tr>
+    <td align="center">
+      <b>Wi-Fi / LAN Mode (Instant QR Pairing)</b><br /><br />
+      <img src="docs/images/settings-mobile-wifi.png" alt="Settings — Mobile Remote Wi-Fi QR Code" width="100%" />
+    </td>
+    <td align="center">
+      <b>USB Cable (Tethering) Mode (Android &amp; iPhone)</b><br /><br />
+      <img src="docs/images/settings-mobile-usb.png" alt="Settings — Mobile Remote USB Tethering Guide" width="100%" />
+    </td>
+  </tr>
+</table>
+</div>
+</details>
+
+---
+
+### 2. Full OBS Studio Suite (29 Commands) & Real-Time Live Status
+
+Native **OBS WebSocket v5** integration with official OBS icons, **1-click `Sync OBS`** auto-discovery (Scenes, Audio Inputs, Scene Items, Filters, Profiles, Scene Collections, and Hotkeys), and **real-time status feedback** across Studio, Overlay HUD, and Mobile Remote:
+
+- **Live Pulsing Badges & Timers:** Real-time `REC 01:25` / `LIVE 05:10` / `PAUSE` elapsed timers directly on keys, Desktop TopBar, and Overlay HUD.
+- **Instant Visual States:** Active Program (`LIVE` cyan) and Preview (`PRV` amber) scene highlights, red latched `MUTED` audio source states, and live `ON` / `OFF` / `CAM` indicators for Sources, Filters, Replay Buffer, and Virtual Camera.
+- **Adaptive Zero-Overhead Poller:** Pauses completely (`0% CPU`) when minimized in System Tray or when no OBS keys are active.
+
+<div align="center">
+  <img src="docs/images/obs-studio-suite.png" alt="Full OBS Studio Action Library and Key Inspector" width="100%" />
+</div>
+
+<details>
+<summary><b>View Live OBS Status Bar (LIVE &amp; REC Elapsed Timers in Dark Mode)</b></summary>
+<br />
+<img src="docs/images/obs-live-status.png" alt="OBS Live Status Badge with Real-Time Stream and Record Timers" width="100%" />
+</details>
+
+---
+
+### 3. Soundboard Virtual Mic Routing & Local Monitor
+
+Play local `.mp3`, `.wav`, `.ogg`, or `.flac` sound clips directly into a **Virtual Audio Cable** (**VB-Cable**, **Voicemeeter**, **SteelSeries Sonar**) so friends in **Discord, Zoom, or in-game voice chat** hear your sound effects cleanly — while **synchronized Local Monitor** plays the same clip in your headphones simultaneously (auto-deduplicated to prevent echo, with per-key output override and a built-in **Test Chime**).
+
+<div align="center">
+  <img src="docs/images/settings-soundboard.png" alt="Settings — Soundboard Virtual Mic Routing and Local Monitor" width="100%" />
+</div>
+
+---
+
+### 4. 1-Click Starter Template Gallery
+
+Skip blank-slate configuration with **5 ready-to-use pro profiles** — **OBS Streamer Pro**, **Video Editor (CapCut / Premiere)**, **Discord & Gaming**, **Developer Pro**, and **Designer Studio** — with optional automatic `.exe` profile linking and non-destructive 1-click import (never overwrites your existing keys).
+
+<div align="center">
+  <img src="docs/images/settings-templates.png" alt="Settings — 1-Click Starter Template Gallery" width="100%" />
+</div>
+
+---
+
+### 5. Visual Studio Editor — Dark Mode & Liquid Glass Light Mode
+
 Drag actions from the **Action Library**, drop onto any key, drag keys onto each other to swap, or right-click to copy/paste/test. Switch anytime between **Dark**, **Light (Liquid Glass)**, and **System** themes, and between **English (Default)** and **Bahasa Indonesia**.
 
 <details open>
@@ -67,7 +162,8 @@ Drag actions from the **Action Library**, drop onto any key, drag keys onto each
 
 ---
 
-### 2. Floating Interactive Overlay HUD (Dark Glass & Liquid Glass)
+### 6. Floating Interactive Overlay HUD (Dark Glass & Liquid Glass)
+
 Keep a compact visual reference (or clickable touch/mouse deck!) floating anywhere on your screen — **without stealing keyboard focus** (`WS_EX_NOACTIVATE`) from your games or apps.
 
 <div align="center">
@@ -87,8 +183,9 @@ Keep a compact visual reference (or clickable touch/mouse deck!) floating anywhe
 
 ---
 
-### 3. Built-in Per-App Windows Audio Volume Mixer
-Click the **Mixer (`Sliders ▾`)** button on the top Audio Bar (in either Studio or Overlay HUD) to control Windows Master Output and every active audio app (**Spotify, Discord, Chrome, Steam, Games, etc.**) with their **real `.exe` icons**.
+### 7. Built-in Per-App Windows Audio Volume Mixer
+
+Click the **Mixer (`Sliders ▾`)** button on the top Audio Bar (in Studio, Overlay HUD, or Mobile Remote) to control Windows Master Output and every active audio app (**Spotify, Discord, Chrome, Steam, Games, etc.**) with their **real `.exe` icons**.
 
 - Clicking any app in the Mixer pins **that app's real icon** directly to the Audio Bar so you always know which audio target is selected.
 - Your existing `Vol +`, `Vol -`, and `Mute Spk` Overlay & Numpad buttons automatically follow the pinned app (and display a mini app icon badge) — or press a **Switch Audio Mixer App** deck button to cycle apps without touching your mouse.
@@ -99,7 +196,8 @@ Click the **Mixer (`Sliders ▾`)** button on the top Audio Bar (in either Studi
 
 ---
 
-### 4. Multi-Keyboard Picker & Adaptive Trigger Layouts
+### 8. Multi-Keyboard Picker & Adaptive Trigger Layouts
+
 Use your built-in Numpad, isolate a **2nd keyboard / external keypad** via Windows Raw Input, or remap all 17 deck slots to **Function Row (`F1–F12` / `F13–F24` + Navigation)** or **Left-Hand QWERTY (`1–4 / Q–V + Space`)** — the visual deck grid automatically reshapes to match your chosen keyboard layout.
 
 <div align="center">
@@ -117,18 +215,20 @@ Understand every control and button at a glance before installing:
 | Control | Function |
 |---|---|
 | **`DECK ACTIVE` / `TYPING MODE`** | Master ON/OFF toggle for Numpad interception (also toggled by `NumLock` or your custom hotkey). |
+| **Live OBS Status Pill (`LIVE` / `REC`)** | Appears automatically while OBS is streaming or recording, displaying pulsing live elapsed timers. |
 | **Profile Dropdown** | Switch between saved layouts (e.g. `Default`, `Coding`, `Streaming`). |
 | **Auto-Switch (`Sparkles` / `Pin`)** | Toggle automatic profile switching when linked `.exe` apps gain focus vs manual profile lock. |
-| **Manage Profiles (`Sliders`)** | Create, duplicate, delete profiles, link `.exe` triggers, and import/export `.numdeck-template.json` templates. |
+| **Manage Profiles (`Sliders`)** | Create, duplicate, delete profiles, link `.exe` triggers, browse the **1-Click Starter Template Gallery**, and import/export `.numdeck-template.json` templates. |
 | **Page Tabs (`1`, `2`, `+`, `Trash`)** | Switch between pages inside the active profile, add unlimited pages, or delete the current page. |
 | **`HUD: Auto-Peek / Pinned / Off`** | Cycle Overlay HUD display mode: flash briefly on switch (`Auto-Peek`), stay open (`Pinned`), or disable (`Off`). |
 | **HUD Minimize (`Minimize2` / `Maximize2`)** | Shrink the Pinned Overlay HUD into a compact floating pill bar or restore full size. |
 | **HUD Always on Top (`Pin` / `PinOff`)** | Toggle whether the Overlay floats above all windows (`ON`) or sits behind other active apps (`OFF`). |
 | **HUD Click-Through Lock (`Lock` / `LockOpen`)** | Enable/disable mouse click-through so clicks pass straight through the Overlay into apps/games underneath. |
 | **Show / Hide Overlay (`Eye` / `EyeOff`)** | 1-click instant Show (`Pinned`) or Hide (`Off`, freeing Overlay RAM). |
+| **`● Mobile · N` Pill** | Shows live Mobile Remote status & connected phone count; click to jump directly to **Settings → Mobile Remote**. |
 | **`EN` / `ID` (`Globe`)** | 1-click switch between **English (Default)** and **Bahasa Indonesia** (syncs Studio, Overlay, and System Tray). |
 | **Theme (`Sun` / `Moon`)** | 1-click toggle between **Dark Mode** and **Liquid Glass Light Mode**. |
-| **Settings (`Gear`)** | Open full Keyboard Picker, Overlay HUD, OBS WebSocket, Backup/Templates, Reset, and Support settings. |
+| **Settings (`Gear`)** | Open Keyboard Picker, Overlay HUD, OBS WebSocket, **Soundboard & Voice**, **Mobile Remote (Wi-Fi / USB Tethering)**, **Template Gallery**, and General & Backup settings. |
 
 ### Top Audio Bar & App Mixer Controls
 
@@ -145,7 +245,7 @@ Understand every control and button at a glance before installing:
 | Control | Function |
 |---|---|
 | **Status Dot (Green / Gray)** | Click to toggle Deck Mode ON/OFF right from the Overlay. |
-| **Profile / Page Drag Bar** | Drag to reposition anywhere (multi-monitor supported); **hold `Ctrl + Mouse Wheel`** to adjust opacity live. |
+| **Profile / Page Drag Bar + `📱 N`** | Drag to reposition anywhere (multi-monitor supported); displays live connected mobile badge `📱 N` & OBS timers; **hold `Ctrl + Mouse Wheel`** to adjust opacity live. |
 | **`Pin` / `PinOff`** | Toggle **Always on Top** ON or OFF (allows Overlay to sit behind active applications). |
 | **`Droplet` (Opacity)** | Open inline **Custom Opacity slider (`10%–100%`)** + `25 / 50 / 75 / 100%` quick presets. |
 | **`Lock` → `LOCK / UNLOCK`** | Lock Click-Through mode; hover over the top-right `LOCK` badge anytime to reveal `UNLOCK` and click once to unlock directly on the Overlay! |
@@ -153,7 +253,19 @@ Understand every control and button at a glance before installing:
 | **`×` (Close Overlay)** | Closes Overlay (`Off`, reclaiming RAM) while NumDeck keeps running in the System Tray. |
 | **All 8 Borders & Corners** | Drag any edge or corner freely to resize the Overlay HUD. |
 
-### All 21 Built-in Stream Deck Actions (Action Library)
+### Mobile Remote Controls (Phone / Tablet PWA)
+
+| Control | Function |
+|---|---|
+| **Connection Dot (Green / Amber)** | Live WebSocket connection status to your Windows PC (auto-reconnects if signal drops). |
+| **Profile & Page Selector (`1`, `2`, …)** | Switch PC profiles or pages directly from your phone — synced live with Desktop & Overlay HUD. |
+| **Audio Mixer Drawer (`Sliders % ▾`)** | Opens touch sliders for Windows Master Volume, Mic Mute, and every active audio app (Spotify, Discord, Chrome, Games). |
+| **Wake Lock (`Zap`)** | Keeps your phone screen awake while standing on your desk as a dedicated touch deck. |
+| **Theme (`Sun` / `Moon`)** | Switch Mobile Deck between **Dark OLED** and **Liquid Glass Light Mode** independently. |
+| **Fullscreen (`Maximize`)** | Enters edge-to-edge fullscreen touch mode (or use *Add to Home Screen* for a native app experience). |
+| **Disconnect (`LogOut`)** | Unpairs and returns to the Pairing PIN screen. |
+
+### All 26 Built-in Stream Deck Actions (Action Library)
 
 | Category | Action | What It Does |
 |---|---|---|
@@ -170,13 +282,18 @@ Understand every control and button at a glance before installing:
 | | **Volume & Speaker** | Adjusts `Volume +`, `Volume -`, `Set %`, or `Mute` — follows the Audio Mixer Bar by default, or locks onto Master, Focused App, or a Specific App. |
 | | **Switch Audio Mixer App** | 1-tap cycles the Audio Bar & Overlay volume buttons through `Master → App 1 → App 2 → ...` and displays the active app's real icon directly on the key. |
 | | **Per-App Volume Control** | Dedicated per-app volume/mute button with live active-app picker (automatically applies the target app's real `.exe` icon!). |
-| | **Soundboard (SFX)** | Plays local `.mp3` / `.wav` / `.ogg` / `.flac` clips with custom volume & optional overlap stop. |
+| | **Soundboard (SFX)** | Plays local `.mp3` / `.wav` / `.ogg` / `.flac` clips with custom volume, **Virtual Mic / VB-Cable output routing** (so friends in Discord / Game Voice Chat hear SFX), and **synchronized Local Monitor** to your headphones! |
 | | **Stop All Sounds** | Immediately silences all active Soundboard clips. |
 | **Navigation** | **Folder** | Creates a nested sub-deck folder (the `/` key automatically becomes `← Back`). |
 | | **Switch Page** | Jumps to Next, Previous, or a specific Page index. |
 | | **Switch Profile** | Jumps directly to another profile. |
 | | **Toggle Overlay HUD** | Pins or hides the floating Overlay HUD from any Numpad key. |
-| **OBS & Integrations** | **OBS Studio** | Connects over OBS WebSocket v5: Switch Scene (with live scene loader), Toggle Record, Toggle Stream, Toggle Audio Input Mute, Toggle Scene Item Visibility. |
+| **OBS & Integrations** | **OBS: Switch Scene** | Switch Program Scene, Preview Scene (Studio Mode), Trigger Studio Cut, Toggle Studio Mode, or change Scene Transition & duration — with **live `LIVE` / `PRV` active-scene indicators** on keys! |
+| | **OBS: Record / Live Stream** | Toggle/Start/Stop Streaming & Recording, Pause/Resume Recording, Split Recording File (OBS 30+), and drop Chapter Markers — with **real-time pulsing `REC` / `LIVE` / `PAUSE` badges & live elapsed timer** on keys, TopBar, and Overlay HUD! |
+| | **OBS: Replay & Virtual Cam** | 1-tap **Save Replay Buffer** highlight clip, Toggle Replay Buffer, or Toggle OBS Virtual Camera — with live `ON` / `CAM` state badges. |
+| | **OBS: Audio Mixer & Volume** | Toggle/Force Mute (with **live `MUTED` red latched state** synced from OBS), adjust OBS source volume by `±dB` (**hold-to-repeat**), set exact dB ducking presets (`0 / -6 / -12 / -18 / -30 dB`), or switch Audio Monitoring mode. |
+| | **OBS: Source, Filter & Browser** | Toggle/Show/Hide Scene Items (with **live `ON`/`OFF` visibility status**), Toggle/Enable/Disable Filters (**live `ON`/`OFF`**), **Refresh Browser Source** (no-cache for stuck Alerts/Chat), and update Live Text Sources. |
+| | **OBS: Studio, Media & Hotkey** | Media Source Play/Pause/Restart/Stop, Source/Scene PNG Screenshot, Switch OBS Profile & Scene Collection, Trigger any OBS/Plugin Hotkey, plus a **Custom OBS WebSocket v5 JSON Request** mode (`CallVendorRequest` for plugins) with 1-click **Sync OBS** live discovery! |
 | | **HTTP Webhook** | Sends `GET`/`POST`/`PUT`/`DELETE` JSON requests to Discord webhooks, Home Assistant, or custom APIs. |
 
 ### Default 17-Key Starter Layout (Page 1)
@@ -204,25 +321,25 @@ Measured directly on **Windows 11 (12 logical CPUs)** across the **entire NumDec
 
 **Why it stays lightweight:**
 - **Eco System Tray Mode:** Closing the Studio window to System Tray tears down the WebView2 UI completely (releasing >95% of RAM) while the pure-Rust daemon + keyboard hook continues running at **~5–10 MB RAM and 0.00% CPU**. Clicking the Tray icon recreates Studio cleanly on demand.
-- **Lazy Overlay HUD:** The Overlay WebView2 renderer is only created when `Pinned` or `Auto-Peek` is used and is cleanly destroyed whenever set to `Off`.
-- **Adaptive Polling & Event-Driven Watchers:** Windows WASAPI audio polling automatically pauses (`0% CPU`) while hidden in Tray, and the Click-Through hover watcher blocks with `0 wakeups/sec` whenever unlocked.
-- **Compact Installers:** LTO-optimized, stripped Rust release build (`3.18 MB` NSIS installer / `4.77 MB` MSI).
+- **Lazy Overlay HUD & Zero-Idle Background Services:** The Overlay WebView2 renderer is destroyed when `Off`; OBS live polling and the Mobile Remote server consume **0% CPU** when turned off or idle in Tray.
+- **Adaptive Polling & Event-Driven Watchers:** Windows WASAPI audio polling automatically pauses while hidden in Tray (unless a Mobile client is actively connected), and the Click-Through hover watcher blocks with `0 wakeups/sec` whenever unlocked.
+- **Compact Installers:** LTO-optimized, stripped Rust release build (`3.39 MB` NSIS installer / `5.09 MB` MSI).
 
 ---
 
 ## Installation
 
 1. Open the **[`installer/`](./installer/)** folder and download one of the ready-to-use Windows builds:
-   - **[`NumDeck_0.1.0_x64-setup.exe`](./installer/NumDeck_0.1.0_x64-setup.exe)** *(3.18 MB — Recommended: fast per-user Windows Setup Wizard, no Admin UAC required)*
-   - **[`NumDeck_0.1.0_x64_en-US.msi`](./installer/NumDeck_0.1.0_x64_en-US.msi)** *(4.77 MB — Standard Windows MSI package)*
-   - **[`NumDeck_0.1.0_x64-portable.exe`](./installer/NumDeck_0.1.0_x64-portable.exe)** *(11.4 MB — Standalone portable executable, no installation required)*
+   - **[`NumDeck_0.1.0_x64-setup.exe`](./installer/NumDeck_0.1.0_x64-setup.exe)** *(3.39 MB — Recommended: fast per-user Windows Setup Wizard, no Admin UAC required)*
+   - **[`NumDeck_0.1.0_x64_en-US.msi`](./installer/NumDeck_0.1.0_x64_en-US.msi)** *(5.09 MB — Standard Windows MSI package)*
+   - **[`NumDeck_0.1.0_x64-portable.exe`](./installer/NumDeck_0.1.0_x64-portable.exe)** *(12.32 MB — Standalone portable executable, no installation required)*
    - *(Optional)* Verify file integrity with **[`SHA256SUMS.txt`](./installer/SHA256SUMS.txt)**.
 2. Click **Download raw file** on GitHub, run the installer (or portable `.exe`), and launch **NumDeck Wann**.
 3. User settings & icons are stored locally in:
    - `%APPDATA%\NumDeck\config.json`
    - `%APPDATA%\NumDeck\icons\`
 
-> **Competitive Anti-Cheat Safety Note:** NumDeck does **not** inject DLLs, read/write game memory, or install kernel drivers. Using Audio Mixer, Mic Mute, Media, OBS, and Soundboard does not send game inputs. However, avoid binding gameplay macros (`Hotkey` / `Multi-Action` / `Repeat on hold`) in competitive online games, and for strict kernel anti-cheats (such as Riot Vanguard or FACEIT), quit NumDeck from **System Tray → Quit NumDeck** before launching the game.
+> **Competitive Anti-Cheat Safety Note:** NumDeck does **not** inject DLLs, read/write game memory, or install kernel drivers. Using Audio Mixer, Mic Mute, Media, OBS, Mobile Remote, and Soundboard does not send game inputs. However, avoid binding gameplay macros (`Hotkey` / `Multi-Action` / `Repeat on hold`) in competitive online games, and for strict kernel anti-cheats (such as Riot Vanguard or FACEIT), quit NumDeck from **System Tray → Quit NumDeck** before launching the game.
 
 ---
 
@@ -240,7 +357,7 @@ pnpm install
 # Run in development mode
 pnpm tauri dev
 
-# Typecheck & run automated Rust tests (21 tests)
+# Typecheck & run automated Rust tests (33 tests)
 pnpm typecheck
 cargo test --manifest-path src-tauri/Cargo.toml -- --test-threads=1
 

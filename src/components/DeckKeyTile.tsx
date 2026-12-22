@@ -2,11 +2,13 @@ import { useDraggable, useDroppable } from "@dnd-kit/core";
 import { AppWindow, CornerUpLeft, MicOff, VolumeX } from "lucide-react";
 import type { CSSProperties } from "react";
 import { t } from "../lib/i18n";
+import { formatDurationCompact } from "../lib/obsStatus";
 import type { NumpadKeySpec } from "../lib/numpadLayout";
 import { toLightSafeColor, useResolvedTheme } from "../lib/themeColors";
 import { useDeckStore } from "../store/useDeckStore";
-import type { AudioAppSession, KeyBinding, Lang } from "../types/deck";
+import type { AudioAppSession, KeyBinding, Lang, ObsLiveStatus } from "../types/deck";
 import { KeyIconView } from "./KeyIconView";
+import { ObsIcon } from "./ObsIcon";
 
 interface DeckKeyTileProps {
   spec: NumpadKeySpec;
@@ -26,6 +28,7 @@ interface DeckKeyTileProps {
   speakerVolume: number;
   audioSessions?: AudioAppSession[];
   selectedAudioApp?: string | null;
+  obsStatus?: ObsLiveStatus;
   lang: Lang;
   compact?: boolean;
   hudScale?: number;
@@ -53,6 +56,7 @@ export function DeckKeyTile({
   speakerVolume,
   audioSessions = [],
   selectedAudioApp = null,
+  obsStatus,
   lang,
   compact = false,
   hudScale = 1,
@@ -138,6 +142,163 @@ export function DeckKeyTile({
         Boolean(selectedMixerSession) &&
         selectedMixerSession?.app_id.toLowerCase() === audioTarget.app_id.toLowerCase()));
 
+  // Dynamic live OBS Studio state feedback for OBS action keys
+  const obsAction =
+    binding?.action.type === "obs_action" ? binding.action.command : null;
+  const obsConnected = Boolean(obsStatus?.connected);
+
+  let obsBadgeText: string | null = null;
+  let obsBadgeTone: "red" | "amber" | "emerald" | "cyan" | "zinc" = "emerald";
+  let obsStateActive = false;
+  let obsStateDanger = false;
+  let obsStatePaused = false;
+  let obsStateDimmed = false;
+  let obsPulseDot = false;
+  let obsDynamicLabel: string | null = null;
+
+  if (obsAction && obsConnected && obsStatus) {
+    switch (obsAction.op) {
+      case "toggle_record":
+      case "start_record":
+      case "stop_record": {
+        if (obsStatus.recording && obsStatus.recording_paused) {
+          obsStatePaused = true;
+          obsBadgeText = "PAUSE";
+          obsBadgeTone = "amber";
+          obsDynamicLabel = formatDurationCompact(obsStatus.record_seconds);
+        } else if (obsStatus.recording) {
+          obsStateDanger = true;
+          obsPulseDot = true;
+          obsBadgeText = "REC";
+          obsBadgeTone = "red";
+          obsDynamicLabel = formatDurationCompact(obsStatus.record_seconds);
+        }
+        break;
+      }
+      case "toggle_record_pause": {
+        if (obsStatus.recording_paused) {
+          obsStatePaused = true;
+          obsBadgeText = "PAUSED";
+          obsBadgeTone = "amber";
+          obsDynamicLabel = formatDurationCompact(obsStatus.record_seconds);
+        } else if (obsStatus.recording) {
+          obsBadgeText = formatDurationCompact(obsStatus.record_seconds);
+          obsBadgeTone = "red";
+        }
+        break;
+      }
+      case "toggle_stream":
+      case "start_stream":
+      case "stop_stream": {
+        if (obsStatus.streaming) {
+          obsStateDanger = true;
+          obsPulseDot = true;
+          obsBadgeText = "LIVE";
+          obsBadgeTone = "red";
+          obsDynamicLabel = formatDurationCompact(obsStatus.stream_seconds);
+        }
+        break;
+      }
+      case "toggle_replay_buffer":
+      case "save_replay_buffer": {
+        if (obsStatus.replay_buffer_active) {
+          obsStateActive = true;
+          obsBadgeText = "ON";
+          obsBadgeTone = "emerald";
+        }
+        break;
+      }
+      case "toggle_virtual_cam": {
+        if (obsStatus.virtual_cam_active) {
+          obsStateActive = true;
+          obsBadgeText = "CAM";
+          obsBadgeTone = "emerald";
+        }
+        break;
+      }
+      case "toggle_studio_mode": {
+        if (obsStatus.studio_mode_enabled) {
+          obsStateActive = true;
+          obsBadgeText = "ON";
+          obsBadgeTone = "cyan";
+        }
+        break;
+      }
+      case "switch_scene": {
+        if (
+          obsStatus.current_scene &&
+          obsAction.scene_name.trim().toLowerCase() === obsStatus.current_scene.toLowerCase()
+        ) {
+          obsStateActive = true;
+          obsBadgeText = "LIVE";
+          obsBadgeTone = "cyan";
+        }
+        break;
+      }
+      case "set_preview_scene": {
+        if (
+          obsStatus.studio_mode_enabled &&
+          obsStatus.current_preview_scene &&
+          obsAction.scene_name.trim().toLowerCase() ===
+            obsStatus.current_preview_scene.toLowerCase()
+        ) {
+          obsStatePaused = true;
+          obsBadgeText = "PRV";
+          obsBadgeTone = "amber";
+        }
+        break;
+      }
+      case "toggle_input_mute":
+      case "set_input_mute": {
+        const inputKey = obsAction.input_name.trim();
+        const muted = obsStatus.muted_inputs[inputKey];
+        if (muted === true) {
+          obsStateDanger = true;
+          obsBadgeText = "MUTED";
+          obsBadgeTone = "red";
+        } else if (muted === false) {
+          obsBadgeText = "ON";
+          obsBadgeTone = "emerald";
+        }
+        break;
+      }
+      case "toggle_scene_item":
+      case "set_scene_item_enabled": {
+        const sceneKey = obsAction.scene_name.trim();
+        const itemMap = obsStatus.scene_items_enabled[sceneKey];
+        const enabled = itemMap?.[obsAction.item_name.trim()];
+        if (enabled === true) {
+          obsStateActive = true;
+          obsBadgeText = "ON";
+          obsBadgeTone = "emerald";
+        } else if (enabled === false) {
+          obsStateDimmed = true;
+          obsBadgeText = "OFF";
+          obsBadgeTone = "zinc";
+        }
+        break;
+      }
+      case "toggle_source_filter":
+      case "set_source_filter_enabled": {
+        const srcKey = obsAction.source_name.trim();
+        const filterMap = obsStatus.filters_enabled[srcKey];
+        const enabled = filterMap?.[obsAction.filter_name.trim()];
+        if (enabled === true) {
+          obsStateActive = true;
+          obsBadgeText = "ON";
+          obsBadgeTone = "emerald";
+        } else if (enabled === false) {
+          obsStateDimmed = true;
+          obsBadgeText = "OFF";
+          obsBadgeTone = "zinc";
+        }
+        break;
+      }
+    }
+  }
+
+  const isAnyLatchedDanger = isLatchedMute || obsStateDanger;
+
   const rawAccent = isNumLockReserved
     ? deckActive
       ? "#22d3ee"
@@ -150,6 +311,14 @@ export function DeckKeyTile({
       : "#10b981"
     : isSpeakerMuteAction && effectiveOutputMuted
     ? "#f43f5e"
+    : obsStateDanger
+    ? "#ef4444"
+    : obsStatePaused
+    ? "#f59e0b"
+    : obsStateActive
+    ? obsBadgeTone === "cyan"
+      ? "#22d3ee"
+      : "#10b981"
     : (isCycleMixerAction && selectedMixerSession) || isSelectMixerMatched
     ? "#10b981"
     : binding?.accent_color ?? "#334155";
@@ -162,13 +331,19 @@ export function DeckKeyTile({
       : "#161922"
     : isAutoBack
     ? "#24221b"
-    : isLatchedMute
+    : isAnyLatchedDanger
     ? "#3b131e"
+    : obsStatePaused
+    ? "#2f2210"
     : binding?.bg_color ?? "#131722";
 
   const tileBackground = isLight
-    ? isLatchedMute
+    ? isAnyLatchedDanger
       ? "linear-gradient(155deg, rgba(255, 228, 234, 0.95) 0%, rgba(254, 205, 215, 0.88) 100%)"
+      : obsStatePaused
+      ? "linear-gradient(155deg, rgba(255, 247, 224, 0.95) 0%, rgba(254, 234, 184, 0.88) 100%)"
+      : obsStateActive
+      ? "linear-gradient(155deg, rgba(232, 253, 245, 0.95) 0%, rgba(209, 250, 229, 0.85) 100%)"
       : isNumLockReserved && deckActive
       ? "linear-gradient(155deg, rgba(226, 251, 255, 0.94) 0%, rgba(207, 244, 252, 0.84) 100%)"
       : isAutoBack
@@ -182,10 +357,14 @@ export function DeckKeyTile({
     ? "#0284c7"
     : isSelected && !compact
     ? effectiveAccent
-    : isLatchedMute
+    : isAnyLatchedDanger
     ? isLight
       ? "#e11d48"
-      : "#f43f5e"
+      : "#ef4444"
+    : obsStatePaused
+    ? "#f59e0b"
+    : obsStateActive
+    ? effectiveAccent
     : isPressed
     ? effectiveAccent
     : isLight
@@ -216,14 +395,37 @@ export function DeckKeyTile({
   const compactCapPx = Math.max(8, Math.round(9 * hudScale));
 
   const resolvedLabelColor = isLight
-    ? isLatchedMute
+    ? isAnyLatchedDanger
       ? "#9f1239"
       : "#0f172a"
-    : isLatchedMute
+    : isAnyLatchedDanger
     ? "#ffe4e6"
     : binding?.text_color || "#f4f4f5";
 
   const hasContent = Boolean(binding || isNumLockReserved || isAutoBack);
+  const isObsMutedKey =
+    (obsAction?.op === "toggle_input_mute" || obsAction?.op === "set_input_mute") && obsStateDanger;
+
+  const obsBadgeClass =
+    obsBadgeTone === "red"
+      ? isLight
+        ? "bg-rose-600 text-white nd-keep-white"
+        : "bg-rose-500/90 text-white shadow-[0_0_8px_rgba(244,63,94,0.6)]"
+      : obsBadgeTone === "amber"
+      ? isLight
+        ? "bg-amber-500 text-slate-950"
+        : "bg-amber-500/90 text-slate-950"
+      : obsBadgeTone === "cyan"
+      ? isLight
+        ? "bg-cyan-600 text-white nd-keep-white"
+        : "bg-cyan-500/25 text-cyan-200 ring-1 ring-cyan-400/50"
+      : obsBadgeTone === "zinc"
+      ? isLight
+        ? "bg-slate-400/30 text-slate-600"
+        : "bg-zinc-700/70 text-zinc-400"
+      : isLight
+      ? "bg-emerald-600/20 text-emerald-800"
+      : "bg-emerald-500/25 text-emerald-200 ring-1 ring-emerald-400/40";
 
   return (
     <button
@@ -250,7 +452,8 @@ export function DeckKeyTile({
         hasContent ? (isLight ? "nd-glass-tile" : "nd-oled-tile") : "deck-keycap-empty",
         compact ? "p-1.5" : "p-2.5",
         onPressDown ? "cursor-pointer active:scale-95" : "",
-        isLatchedMute && !isPressed ? "deck-keycap-latched" : "",
+        isAnyLatchedDanger && !isPressed ? "deck-keycap-latched" : "",
+        obsStateDimmed && !isPressed ? "opacity-70" : "",
         isPressed ? "deck-keycap-pressed" : "",
         isSelected && !compact ? "ring-2 ring-sky-400/80 ring-offset-2 ring-offset-[#0c0e14]" : "",
         isOver ? "scale-[1.02] ring-2 ring-cyan-400" : "",
@@ -336,6 +539,37 @@ export function DeckKeyTile({
           ×{binding.action.steps.length}
         </span>
       )}
+
+      {/* Top-right live OBS Studio status pill (REC / LIVE / PAUSE / PRV / ON / OFF / MUTED) */}
+      {!isNumLockReserved && !isLatchedMute && obsBadgeText && (
+        <span
+          className={`pointer-events-none absolute right-1.5 top-1.5 flex items-center gap-1 rounded px-1 py-0.5 font-mono text-[8px] font-bold uppercase leading-none tracking-tight ${obsBadgeClass}`}
+        >
+          {obsPulseDot && (
+            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" />
+          )}
+          <span>{obsBadgeText}</span>
+        </span>
+      )}
+
+      {/* Top-right subtle OBS emblem badge on OBS buttons when using a custom/non-OBS main icon */}
+      {!isNumLockReserved &&
+        !isLatchedMute &&
+        !obsBadgeText &&
+        binding?.action.type === "obs_action" &&
+        !(
+          binding.icon.kind === "lucide" &&
+          (binding.icon.name === "ObsStudio" || binding.icon.name === "ObsStudioSolid")
+        ) && (
+          <span
+            title="OBS Studio"
+            className={`pointer-events-none absolute right-1.5 top-1.5 flex items-center justify-center rounded-full p-0.5 ${
+              isLight ? "bg-slate-900/10 text-slate-700" : "bg-black/45 text-zinc-200"
+            }`}
+          >
+            <ObsIcon size={compact ? 9 : 11} />
+          </span>
+        )}
 
       {/* Top-right real App Icon badge on Volume/Mute keys when controlling a specific Mixer App */}
       {!isNumLockReserved &&
@@ -443,6 +677,26 @@ export function DeckKeyTile({
               size={compact ? compactIconSize : 25}
               style={{ color: isLight ? "#e11d48" : "#fb7185" }}
             />
+          ) : isObsMutedKey &&
+            binding.icon.kind === "lucide" &&
+            (binding.icon.name === "Mic" || binding.icon.name === "Volume2") ? (
+            binding.icon.name === "Mic" ? (
+              <MicOff
+                size={compact ? compactIconSize : 25}
+                style={{ color: isLight ? "#e11d48" : "#fb7185" }}
+              />
+            ) : (
+              <VolumeX
+                size={compact ? compactIconSize : 25}
+                style={{ color: isLight ? "#e11d48" : "#fb7185" }}
+              />
+            )
+          ) : isObsMutedKey &&
+            binding.icon.kind !== "lucide" ? (
+            <MicOff
+              size={compact ? compactIconSize : 25}
+              style={{ color: isLight ? "#e11d48" : "#fb7185" }}
+            />
           ) : isSpeakerMuteAction && effectiveOutputMuted ? (
             <VolumeX
               size={compact ? compactIconSize : 25}
@@ -511,6 +765,8 @@ export function DeckKeyTile({
                 ? selectedMixerSession
                   ? selectedMixerSession.display_name
                   : binding.label || "Master"
+                : obsDynamicLabel
+                ? obsDynamicLabel
                 : binding.label}
             </span>
           )}
@@ -530,14 +786,14 @@ export function DeckKeyTile({
       {(binding || isAutoBack || (isNumLockReserved && deckActive) || isPressed) && (
         <span
           className={`pointer-events-none absolute bottom-0 rounded-full transition-all duration-100 ${
-            isPressed || isLatchedMute
+            isPressed || isAnyLatchedDanger || obsStateActive || obsStatePaused
               ? "left-1.5 right-1.5 h-[3px] opacity-100"
               : "left-3 right-3 h-[2px] opacity-80"
           }`}
           style={{
             backgroundColor: effectiveAccent,
             boxShadow:
-              (isPressed || isLatchedMute) && !isLight
+              (isPressed || isAnyLatchedDanger || obsStateActive || obsStatePaused) && !isLight
                 ? `0 0 12px ${effectiveAccent}`
                 : undefined,
           }}

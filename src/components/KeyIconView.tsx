@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ICON_REGISTRY } from "../lib/icons";
+import { getMobileIconUrl, isTauriRuntime } from "../lib/mobileAuth";
 import { tauriApi } from "../lib/tauriApi";
 import type { KeyIcon } from "../types/deck";
 
@@ -16,6 +17,10 @@ export function KeyIconView({ icon, color, size = 24, className = "" }: KeyIconV
   useEffect(() => {
     let cancelled = false;
     if (icon.kind === "image" && icon.file_name) {
+      if (!isTauriRuntime()) {
+        setImgSrc(getMobileIconUrl(icon.file_name));
+        return;
+      }
       tauriApi
         .readIconDataUrl(icon.file_name)
         .then((url) => {

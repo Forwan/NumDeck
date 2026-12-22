@@ -1,8 +1,9 @@
 use crate::actions::audio::{self, AudioAppSession, AudioStatus};
 use crate::actions::input::set_physical_numlock;
 use crate::actions::obs;
-use crate::actions::soundboard::SoundboardHandle;
+use crate::actions::soundboard::{self, AudioOutputDeviceInfo, SoundboardHandle};
 use crate::actions::{emit_state_update, execute_action};
+use crate::companion::{self, MobileRuntimeStatus, MobileServerController};
 use crate::config;
 use crate::config::schema::*;
 use crate::hook::foreground;
@@ -15,11 +16,12 @@ use std::fs;
 use std::path::Path;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Manager, State};
 use tauri_plugin_autostart::ManagerExt;
 
 #[tauri::command]
 pub fn get_state(state: State<'_, Arc<AppState>>) -> FrontendStateSnapshot {
+    state.obs_refresh_notify.notify_one();
     state.build_snapshot()
 }
 
@@ -62,6 +64,13 @@ fn apply_saved_config(
     }
 
     state.sync_atomics_from_config();
+    state.obs_refresh_notify.notify_one();
+    if let (Some(mobile), Some(sb)) = (
+        app.try_state::<Arc<MobileServerController>>(),
+        app.try_state::<SoundboardHandle>(),
+    ) {
+        mobile.sync_from_config(app, state, sb.inner(), hud);
+    }
     hud.sync_visibility(app, state);
     emit_state_update(app, state);
     Ok(state.build_snapshot())
@@ -431,6 +440,85 @@ pub async fn toggle_app_audio_mute(
 }
 
 #[tauri::command]
+pub async fn list_soundboard_devices() -> Vec<AudioOutputDeviceInfo> {
+    tokio::task::spawn_blocking(soundboard::list_audio_output_devices)
+        .await
+        .unwrap_or_default()
+}
+
+#[tauri::command]
+pub async fn test_soundboard_routing(
+    state: State<'_, Arc<AppState>>,
+    soundboard: State<'_, SoundboardHandle>,
+) -> Result<String, String> {
+    let sb_settings = state
+        .config
+        .read()
+        .map(|c| c.settings.soundboard.clone())
+        .unwrap_or_default();
+    let sb = soundboard.inner().clone();
+    tokio::task::spawn_blocking(move || sb.play_test_chime(&sb_settings))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn stop_all_sounds(soundboard: State<'_, SoundboardHandle>) -> Result<(), String> {
+    soundboard.stop_all();
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn get_mobile_status(
+    app: AppHandle,
+    state: State<'_, Arc<AppState>>,
+    mobile: State<'_, Arc<MobileServerController>>,
+) -> Result<MobileRuntimeStatus, String> {
+    let port = state
+        .config
+        .read()
+        .map(|c| c.settings.mobile.port)
+        .unwrap_or_else(|_| default_mobile_port());
+    let last_err = state
+        .runtime
+        .read()
+        .ok()
+        .and_then(|rt| rt.mobile_status.last_error.clone());
+    mobile.update_runtime_status(&state, port, last_err);
+    emit_state_update(&app, &state);
+    let status = state
+        .runtime
+        .read()
+        .map(|rt| rt.mobile_status.clone())
+        .unwrap_or_default();
+    Ok(status)
+}
+
+#[tauri::command]
+pub async fn regenerate_mobile_token(
+    app: AppHandle,
+    state: State<'_, Arc<AppState>>,
+    hud: State<'_, Arc<HudController>>,
+) -> Result<FrontendStateSnapshot, String> {
+    let mut next_cfg = state.config.read().map_err(|e| e.to_string())?.clone();
+    next_cfg.settings.mobile.token = generate_mobile_token();
+    apply_saved_config(&app, state.inner(), hud.inner(), next_cfg)
+}
+
+#[tauri::command]
+pub async fn open_mobile_firewall(state: State<'_, Arc<AppState>>) -> Result<u16, String> {
+    let port = state
+        .config
+        .read()
+        .map(|c| c.settings.mobile.port)
+        .unwrap_or_else(|_| default_mobile_port());
+    tokio::task::spawn_blocking(move || companion::open_windows_firewall_port(port))
+        .await
+        .map_err(|e| e.to_string())??;
+    Ok(port)
+}
+
+#[tauri::command]
 pub fn list_running_apps() -> Vec<String> {
     foreground::list_running_apps()
 }
@@ -584,6 +672,48 @@ pub async fn test_obs_connection(settings: ObsSettings) -> Result<String, String
 #[tauri::command]
 pub async fn get_obs_scenes(settings: ObsSettings) -> Result<Vec<String>, String> {
     obs::fetch_scenes(&settings).await
+}
+
+#[tauri::command]
+pub async fn get_obs_metadata(settings: ObsSettings) -> Result<obs::ObsMetadata, String> {
+    obs::fetch_obs_metadata(&settings).await
+}
+
+#[tauri::command]
+pub async fn get_obs_scene_items(
+    settings: ObsSettings,
+    scene_name: String,
+) -> Result<Vec<obs::ObsSceneItemInfo>, String> {
+    obs::fetch_scene_items(&settings, &scene_name).await
+}
+
+#[tauri::command]
+pub async fn get_obs_source_filters(
+    settings: ObsSettings,
+    source_name: String,
+) -> Result<Vec<obs::ObsFilterInfo>, String> {
+    obs::fetch_source_filters(&settings, &source_name).await
+}
+
+#[tauri::command]
+pub async fn refresh_obs_status(
+    app: AppHandle,
+    state: State<'_, Arc<AppState>>,
+) -> Result<obs::ObsLiveStatus, String> {
+    let (obs_settings, targets) = {
+        let cfg = state.config.read().map_err(|e| e.to_string())?;
+        (
+            cfg.settings.obs.clone(),
+            obs::collect_obs_watch_targets(&cfg),
+        )
+    };
+    let live = obs::fetch_obs_live_status(&obs_settings, &targets).await;
+    if let Ok(mut rt) = state.runtime.write() {
+        rt.obs_status = live.clone();
+    }
+    let snapshot = state.build_snapshot();
+    let _ = tauri::Emitter::emit(&app, "numdeck://state-updated", snapshot);
+    Ok(live)
 }
 
 #[tauri::command]

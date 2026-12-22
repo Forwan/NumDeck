@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { tauriApi } from "../lib/tauriApi";
 import { useDeckStore } from "../store/useDeckStore";
 import type { Profile } from "../types/deck";
+import { TemplateGalleryView } from "./TemplateGalleryView";
 
 interface ProfileManagerModalProps {
   onClose: () => void;
@@ -15,6 +16,7 @@ export function ProfileManagerModal({ onClose }: ProfileManagerModalProps) {
   const mutateConfig = useDeckStore((s) => s.mutateConfig);
   const pushToast = useDeckStore((s) => s.pushToast);
 
+  const [viewMode, setViewMode] = useState<"profiles" | "gallery">("profiles");
   const [selectedId, setSelectedId] = useState<string>(
     snapshot?.active_profile_id ?? snapshot?.config.default_profile_id ?? ""
   );
@@ -172,15 +174,53 @@ export function ProfileManagerModal({ onClose }: ProfileManagerModalProps) {
                 : "Tautkan aplikasi Windows (.exe) agar layout Numpad otomatis berganti saat aplikasi dibuka."}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg p-1.5 text-zinc-400 hover:bg-white/10 hover:text-white"
-          >
-            <X size={16} />
-          </button>
+          <div className="flex items-center gap-2">
+            <div className="flex items-center rounded-xl border border-white/10 bg-[#0b0d14] p-0.5 text-[11px]">
+              <button
+                type="button"
+                onClick={() => setViewMode("profiles")}
+                className={`rounded-lg px-2.5 py-1 font-semibold transition-colors ${
+                  viewMode === "profiles"
+                    ? "bg-sky-500/20 text-sky-200"
+                    : "text-zinc-400 hover:text-zinc-200"
+                }`}
+              >
+                {lang === "en" ? "My Profiles" : "Profil Saya"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode("gallery")}
+                className={`flex items-center gap-1 rounded-lg px-2.5 py-1 font-semibold transition-colors ${
+                  viewMode === "gallery"
+                    ? "bg-sky-500/20 text-sky-200"
+                    : "text-zinc-400 hover:text-zinc-200"
+                }`}
+              >
+                <Sparkles size={11} />
+                <span>{lang === "en" ? "Templates" : "Galeri Template"}</span>
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-lg p-1.5 text-zinc-400 hover:bg-white/10 hover:text-white"
+            >
+              <X size={16} />
+            </button>
+          </div>
         </div>
 
+        {viewMode === "gallery" ? (
+          <div className="flex-1 overflow-y-auto p-5 text-xs">
+            <TemplateGalleryView
+              lang={lang}
+              onImported={(newId) => {
+                setSelectedId(newId);
+                setViewMode("profiles");
+              }}
+            />
+          </div>
+        ) : (
         <div className="grid flex-1 grid-cols-12 overflow-hidden">
           {/* Left: Profile list */}
           <div className="col-span-5 flex flex-col border-r border-white/10 bg-[#0e1018] p-3">
@@ -408,6 +448,7 @@ export function ProfileManagerModal({ onClose }: ProfileManagerModalProps) {
             </div>
           )}
         </div>
+        )}
       </div>
     </div>
   );
