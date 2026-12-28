@@ -36,6 +36,30 @@ pub fn is_virtual_audio_device_name(name: &str) -> bool {
         || lower.contains("blackhole")
 }
 
+/// Priority rank for auto-selecting virtual audio cables:
+/// prefers standard 2-channel `CABLE Input` over secondary `CABLE In 16ch` (VB-Cable Pack 46+).
+pub fn virtual_cable_priority(name: &str) -> u8 {
+    if !is_virtual_audio_device_name(name) {
+        return 0;
+    }
+    let lower = name.to_ascii_lowercase();
+    if lower.contains("16ch") {
+        return 1;
+    }
+    if lower.contains("cable input") {
+        return 3;
+    }
+    2
+}
+
+/// Picks the best available virtual audio cable output device from an enumerated list.
+pub fn pick_best_virtual_output(devices: &[AudioOutputDeviceInfo]) -> Option<&AudioOutputDeviceInfo> {
+    devices
+        .iter()
+        .filter(|d| d.is_virtual)
+        .max_by_key(|d| virtual_cable_priority(&d.name))
+}
+
 /// Enumerates all active Windows playback output devices via CPAL/WASAPI, flagging the
 /// current Windows Default device and any Virtual Audio Cable / Virtual Mic devices.
 pub fn list_audio_output_devices() -> Vec<AudioOutputDeviceInfo> {
@@ -68,11 +92,11 @@ pub fn list_audio_output_devices() -> Vec<AudioOutputDeviceInfo> {
         }
     }
 
-    // Sort: Default first, then Virtual Cables, then alphabetical
+    // Sort: Default first, then highest-priority Virtual Cable (`CABLE Input` before `CABLE In 16ch`), then alphabetical
     devices.sort_by(|a, b| {
         b.is_default
             .cmp(&a.is_default)
-            .then_with(|| b.is_virtual.cmp(&a.is_virtual))
+            .then_with(|| virtual_cable_priority(&b.name).cmp(&virtual_cable_priority(&a.name)))
             .then_with(|| a.name.to_ascii_lowercase().cmp(&b.name.to_ascii_lowercase()))
     });
     devices
@@ -374,6 +398,24 @@ mod tests {
             "Speakers (Realtek(R) Audio)"
         ));
         assert!(!is_virtual_audio_device_name("Headphones (HyperX Cloud II)"));
+
+        // Standard stereo CABLE Input must beat VB-Cable Pack 46's secondary CABLE In 16ch
+        let list = vec![
+            AudioOutputDeviceInfo {
+                name: "CABLE In 16ch (VB-Audio Virtual Cable)".into(),
+                is_default: false,
+                is_virtual: true,
+            },
+            AudioOutputDeviceInfo {
+                name: "CABLE Input (VB-Audio Virtual Cable)".into(),
+                is_default: false,
+                is_virtual: true,
+            },
+        ];
+        assert_eq!(
+            pick_best_virtual_output(&list).map(|d| d.name.as_str()),
+            Some("CABLE Input (VB-Audio Virtual Cable)")
+        );
     }
 
     #[test]
@@ -392,6 +434,7 @@ mod tests {
             monitor_enabled: true,
             monitor_device: None,
             monitor_volume: 0.75,
+            ..Default::default()
         };
         let r2 = resolve_playback_routes(1.0, None, &routed_cfg, default_speaker);
         assert_eq!(r2.len(), 2);
@@ -419,6 +462,7 @@ mod tests {
             monitor_enabled: true,
             monitor_device: None,
             monitor_volume: 0.85,
+            ..Default::default()
         };
         let r4 = resolve_playback_routes(0.8, None, &same_cfg, default_speaker);
         assert_eq!(r4.len(), 1);

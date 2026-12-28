@@ -9,6 +9,7 @@ pub mod state;
 pub mod tray;
 
 use actions::soundboard::SoundboardHandle;
+use actions::voice_bridge::{self, VoiceBridgeController};
 use companion::MobileServerController;
 use hook::HookHandle;
 use hud::HudController;
@@ -26,17 +27,20 @@ pub fn run() {
     let initial_numlock = hook::is_numlock_currently_on();
     let app_state = Arc::new(AppState::new(loaded_config, initial_numlock));
     let soundboard = SoundboardHandle::spawn();
+    let voice_bridge = Arc::new(VoiceBridgeController::spawn());
     let hud_controller = Arc::new(HudController::new());
     let mobile_controller = Arc::new(MobileServerController::new());
 
     let state_for_setup = app_state.clone();
     let sb_for_setup = soundboard.clone();
+    let vb_for_setup = voice_bridge.clone();
     let hud_for_setup = hud_controller.clone();
     let mobile_for_setup = mobile_controller.clone();
     let state_for_window = app_state.clone();
     let state_for_run = app_state.clone();
     let hud_for_window = hud_controller.clone();
     let mobile_for_run = mobile_controller.clone();
+    let vb_for_run = voice_bridge.clone();
 
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
@@ -49,6 +53,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .manage(app_state)
         .manage(soundboard)
+        .manage(voice_bridge)
         .manage(hud_controller)
         .manage(mobile_controller)
         .invoke_handler(tauri::generate_handler![
@@ -74,6 +79,11 @@ pub fn run() {
             commands::list_soundboard_devices,
             commands::test_soundboard_routing,
             commands::stop_all_sounds,
+            commands::get_voice_bridge_status,
+            commands::get_voice_bridge_level,
+            commands::set_voice_bridge_enabled,
+            commands::install_vb_cable,
+            commands::restore_original_mic,
             commands::get_mobile_status,
             commands::regenerate_mobile_token,
             commands::open_mobile_firewall,
@@ -324,6 +334,27 @@ pub fn run() {
                 &hud_for_setup,
             );
 
+            // Crash-recovery & startup sync for Soundboard Voice Bridge (Mic + SFX -> Virtual Mic)
+            {
+                let sb_cfg = state_for_setup
+                    .config
+                    .read()
+                    .map(|c| c.settings.soundboard.clone())
+                    .unwrap_or_default();
+                let vb_start = vb_for_setup.clone();
+                tauri::async_runtime::spawn(async move {
+                    let _ = tokio::task::spawn_blocking(move || {
+                        voice_bridge::recover_orphaned_default_mic_on_startup(
+                            sb_cfg.voice_bridge_enabled,
+                        );
+                        if sb_cfg.voice_bridge_enabled {
+                            vb_start.sync_from_settings(&sb_cfg);
+                        }
+                    })
+                    .await;
+                });
+            }
+
             // Spawn async action dispatcher
             actions::spawn_event_loop(
                 handle.clone(),
@@ -355,6 +386,7 @@ pub fn run() {
             }
         }
         RunEvent::Exit => {
+            vb_for_run.shutdown_and_restore();
             mobile_for_run.stop();
             if let Some(guard) = app_handle.try_state::<HookGuard>() {
                 if let Ok(mut slot) = guard.0.lock() {

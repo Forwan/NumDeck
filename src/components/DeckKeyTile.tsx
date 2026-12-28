@@ -451,13 +451,18 @@ export function DeckKeyTile({
         "deck-keycap group relative flex flex-col items-center justify-center overflow-hidden rounded-xl border text-center outline-none",
         hasContent ? (isLight ? "nd-glass-tile" : "nd-oled-tile") : "deck-keycap-empty",
         compact ? "p-1.5" : "p-2.5",
-        onPressDown ? "cursor-pointer active:scale-95" : "",
+        onPressDown ? "cursor-pointer active:scale-95" : compact && !deckActive && !isNumLockReserved ? "cursor-not-allowed" : "",
         isAnyLatchedDanger && !isPressed ? "deck-keycap-latched" : "",
-        obsStateDimmed && !isPressed ? "opacity-70" : "",
+        compact && !deckActive && !isNumLockReserved
+          ? "opacity-40"
+          : obsStateDimmed && !isPressed
+          ? "opacity-70"
+          : isDragging
+          ? "opacity-40"
+          : "opacity-100",
         isPressed ? "deck-keycap-pressed" : "",
         isSelected && !compact ? "ring-2 ring-sky-400/80 ring-offset-2 ring-offset-[#0c0e14]" : "",
         isOver ? "scale-[1.02] ring-2 ring-cyan-400" : "",
-        isDragging ? "opacity-40" : "opacity-100",
         !hasContent ? "border-dashed border-zinc-700/70 hover:border-zinc-500/80" : "",
       ].join(" ")}
     >

@@ -75,6 +75,7 @@ pub struct FrontendStateSnapshot {
     pub audio_sessions: Vec<AudioAppSession>,
     pub obs_status: ObsLiveStatus,
     pub mobile_status: MobileRuntimeStatus,
+    pub keyboard_paused_by_mobile: bool,
 }
 
 pub struct AppState {
@@ -85,6 +86,7 @@ pub struct AppState {
 
     // Lock-free atomic state read directly inside WH_KEYBOARD_LL and WM_INPUT callbacks
     pub deck_active: AtomicBool,
+    pub mobile_keyboard_paused: AtomicBool,
     pub numlock_on: AtomicBool,
     pub manual_deck_override: AtomicBool,
     pub recording_hotkey: AtomicBool,
@@ -137,6 +139,7 @@ impl AppState {
             }),
             obs_refresh_notify: Arc::new(Notify::new()),
             deck_active: AtomicBool::new(initial_active),
+            mobile_keyboard_paused: AtomicBool::new(false),
             numlock_on: AtomicBool::new(initial_numlock_on),
             manual_deck_override: AtomicBool::new(false),
             recording_hotkey: AtomicBool::new(false),
@@ -210,6 +213,16 @@ impl AppState {
             != 0
     }
 
+    /// Returns whether an interactive (Overlay HUD or Mobile Touch) press on `key` is allowed
+    /// to execute. Action keys are strictly blocked when master Deck Mode (`deck_active`) is OFF,
+    /// while the reserved `NumLock` toggle slot remains clickable to turn Deck back ON.
+    pub fn should_execute_interactive_key(&self, key: NumpadKey) -> bool {
+        if key == NumpadKey::NumLock && !self.is_numlock_slot_free() {
+            return true;
+        }
+        self.deck_active.load(Ordering::Relaxed)
+    }
+
     pub fn sync_atomics_from_config(&self) {
         if let Ok(cfg) = self.config.read() {
             self.suppress_unbound
@@ -275,7 +288,29 @@ impl AppState {
             }
         }
         self.pressed_mask.store(0, Ordering::Relaxed);
+        self.refresh_mobile_keyboard_pause();
         self.refresh_bound_mask();
+    }
+
+    /// Recomputes lock-free `mobile_keyboard_paused` based on `mobile.enabled`,
+    /// `mobile.disable_keyboard_when_connected`, and active connected mobile client count.
+    pub fn refresh_mobile_keyboard_pause(&self) -> bool {
+        let opt_enabled = self
+            .config
+            .read()
+            .map(|c| c.settings.mobile.enabled && c.settings.mobile.disable_keyboard_when_connected)
+            .unwrap_or(false);
+        let connected = self
+            .runtime
+            .read()
+            .map(|rt| rt.mobile_status.running && rt.mobile_status.connected_clients > 0)
+            .unwrap_or(false);
+        let paused = opt_enabled && connected;
+        let prev = self.mobile_keyboard_paused.swap(paused, Ordering::AcqRel);
+        if paused && !prev {
+            self.pressed_mask.store(0, Ordering::Relaxed);
+        }
+        paused
     }
 
     pub fn refresh_bound_mask(&self) {
@@ -384,6 +419,7 @@ impl AppState {
             audio_sessions: rt.audio_sessions,
             obs_status: rt.obs_status,
             mobile_status: rt.mobile_status,
+            keyboard_paused_by_mobile: self.mobile_keyboard_paused.load(Ordering::Relaxed),
         }
     }
 
@@ -491,5 +527,90 @@ mod tests {
         let state2 = AppState::new(cfg2, true); // NumLock ON on main KB
         assert!(state2.deck_active.load(Ordering::Relaxed));
         assert!(state2.is_numlock_slot_free());
+    }
+
+    #[test]
+    fn mobile_only_mode_pauses_keyboard_only_while_phone_connected() {
+        let mut cfg = default_starter_config();
+        cfg.settings.mobile.enabled = true;
+        cfg.settings.mobile.disable_keyboard_when_connected = true;
+        let state = AppState::new(cfg, false);
+
+        // No phone connected yet -> keyboard NOT paused
+        assert!(!state.refresh_mobile_keyboard_pause());
+        assert!(!state.build_snapshot().keyboard_paused_by_mobile);
+
+        // Phone connects -> keyboard paused, deck_active stays preserved
+        {
+            let mut rt = state.runtime.write().unwrap();
+            rt.mobile_status.running = true;
+            rt.mobile_status.connected_clients = 1;
+        }
+        assert!(state.refresh_mobile_keyboard_pause());
+        assert!(state.mobile_keyboard_paused.load(Ordering::Relaxed));
+        assert!(state.build_snapshot().keyboard_paused_by_mobile);
+        assert!(state.deck_active.load(Ordering::Relaxed));
+
+        // Disabling the option while phone is still connected -> keyboard immediately resumes
+        {
+            let mut c = state.config.write().unwrap();
+            c.settings.mobile.disable_keyboard_when_connected = false;
+        }
+        assert!(!state.refresh_mobile_keyboard_pause());
+        assert!(!state.build_snapshot().keyboard_paused_by_mobile);
+
+        // Re-enable option, then disconnect phone -> keyboard resumes automatically
+        {
+            let mut c = state.config.write().unwrap();
+            c.settings.mobile.disable_keyboard_when_connected = true;
+        }
+        assert!(state.refresh_mobile_keyboard_pause());
+        {
+            let mut rt = state.runtime.write().unwrap();
+            rt.mobile_status.connected_clients = 0;
+        }
+        assert!(!state.refresh_mobile_keyboard_pause());
+        assert!(!state.mobile_keyboard_paused.load(Ordering::Relaxed));
+    }
+
+    #[test]
+    fn deck_off_blocks_interactive_overlay_and_mobile_keys_except_numlock_toggle() {
+        let mut cfg = default_starter_config();
+        cfg.settings.toggle_mode = ToggleMode::NumLockOff;
+        // NumLock ON -> deck_active starts false (OFF)
+        let state = AppState::new(cfg, true);
+        assert!(!state.deck_active.load(Ordering::Relaxed));
+        // Regular action keys blocked on Mobile & Overlay when Deck is OFF
+        assert!(!state.should_execute_interactive_key(NumpadKey::Num5));
+        assert!(!state.should_execute_interactive_key(NumpadKey::Add));
+        // Reserved NumLock toggle key remains enabled to turn Deck back ON
+        assert!(state.should_execute_interactive_key(NumpadKey::NumLock));
+
+        // Turn Deck ON -> all keys allowed
+        state.deck_active.store(true, Ordering::Relaxed);
+        assert!(state.should_execute_interactive_key(NumpadKey::Num5));
+        assert!(state.should_execute_interactive_key(NumpadKey::Add));
+
+        // Even with Mobile-Only keyboard pause active, Deck ON still allows interactive Mobile/Overlay
+        {
+            let mut c = state.config.write().unwrap();
+            c.settings.mobile.enabled = true;
+            c.settings.mobile.disable_keyboard_when_connected = true;
+            let mut rt = state.runtime.write().unwrap();
+            rt.mobile_status.running = true;
+            rt.mobile_status.connected_clients = 1;
+        }
+        assert!(state.refresh_mobile_keyboard_pause());
+        assert!(state.should_execute_interactive_key(NumpadKey::Num5));
+
+        // Turning Master Deck OFF blocks Mobile/Overlay even in AlwaysOn mode!
+        {
+            let mut c = state.config.write().unwrap();
+            c.settings.toggle_mode = ToggleMode::AlwaysOn;
+        }
+        state.sync_atomics_from_config();
+        state.deck_active.store(false, Ordering::Relaxed);
+        assert!(!state.should_execute_interactive_key(NumpadKey::NumLock));
+        assert!(!state.should_execute_interactive_key(NumpadKey::Num5));
     }
 }

@@ -2,6 +2,9 @@ use crate::actions::audio::{self, AudioAppSession, AudioStatus};
 use crate::actions::input::set_physical_numlock;
 use crate::actions::obs;
 use crate::actions::soundboard::{self, AudioOutputDeviceInfo, SoundboardHandle};
+use crate::actions::voice_bridge::{
+    self, VbCableInstallResult, VoiceBridgeController, VoiceBridgeStatus,
+};
 use crate::actions::{emit_state_update, execute_action};
 use crate::companion::{self, MobileRuntimeStatus, MobileServerController};
 use crate::config;
@@ -71,6 +74,17 @@ fn apply_saved_config(
     ) {
         mobile.sync_from_config(app, state, sb.inner(), hud);
     }
+    if let Some(vb) = app.try_state::<Arc<VoiceBridgeController>>() {
+        let vb_c = Arc::clone(vb.inner());
+        let sb_cfg = state
+            .config
+            .read()
+            .map(|c| c.settings.soundboard.clone())
+            .unwrap_or_default();
+        tauri::async_runtime::spawn(async move {
+            let _ = tokio::task::spawn_blocking(move || vb_c.sync_from_settings(&sb_cfg)).await;
+        });
+    }
     hud.sync_visibility(app, state);
     emit_state_update(app, state);
     Ok(state.build_snapshot())
@@ -86,22 +100,35 @@ pub async fn save_config(
     apply_saved_config(&app, state.inner(), hud.inner(), new_config)
 }
 
-#[tauri::command]
-pub async fn set_deck_active(
-    app: AppHandle,
-    state: State<'_, Arc<AppState>>,
-    hud: State<'_, Arc<HudController>>,
+pub fn apply_deck_active_state(
+    app: &AppHandle,
+    state: &Arc<AppState>,
+    hud: &Arc<HudController>,
     active: bool,
-) -> Result<FrontendStateSnapshot, String> {
+) {
     let mode = ToggleMode::from_u8(state.toggle_mode.load(Ordering::Relaxed));
     let kb_mode = KeyboardInputMode::from_u8(state.keyboard_mode.load(Ordering::Relaxed));
     let ignore_nl_dedicated = kb_mode == KeyboardInputMode::SpecificDevice
         && state.dedicated_ignore_numlock.load(Ordering::Relaxed);
+    let kb_paused_by_mobile = state.mobile_keyboard_paused.load(Ordering::Relaxed);
     state.pressed_mask.store(0, Ordering::Relaxed);
+
     if ignore_nl_dedicated || matches!(mode, ToggleMode::CustomHotkey | ToggleMode::AlwaysOn) {
         // Software-only Deck pause/resume without flipping physical NumLock on the main keyboard
         state.manual_deck_override.store(!active, Ordering::Relaxed);
         state.deck_active.store(active, Ordering::Relaxed);
+    } else if kb_paused_by_mobile {
+        // Mobile-Only mode: toggle master Deck ON/OFF without disturbing physical PC NumLock LED
+        let nl = state.numlock_on.load(Ordering::Relaxed);
+        let expected_from_nl = match mode {
+            ToggleMode::NumLockOff => !nl,
+            ToggleMode::NumLockOn => nl,
+            ToggleMode::CustomHotkey | ToggleMode::AlwaysOn => true,
+        };
+        state.deck_active.store(active, Ordering::Relaxed);
+        state
+            .manual_deck_override
+            .store(active != expected_from_nl, Ordering::Relaxed);
     } else {
         let desired_nl = match mode {
             ToggleMode::NumLockOff => !active,
@@ -112,17 +139,27 @@ pub async fn set_deck_active(
         state.numlock_on.store(actual_nl, Ordering::Relaxed);
         state.deck_active.store(active, Ordering::Relaxed);
         // If UIPI prevented SendInput from flipping hardware NumLock, keep manual override
-        // so buttons STILL work as requested until the user presses physical NumLock.
+        // so Deck stays strictly ON/OFF as requested until physical NumLock is pressed.
         state
             .manual_deck_override
             .store(actual_nl != desired_nl, Ordering::Relaxed);
     }
-    emit_state_update(&app, &state);
+    emit_state_update(app, state);
     if active {
-        hud.trigger_auto_peek(&app, &state);
+        hud.trigger_auto_peek(app, state);
     } else {
-        hud.sync_visibility(&app, &state);
+        hud.sync_visibility(app, state);
     }
+}
+
+#[tauri::command]
+pub async fn set_deck_active(
+    app: AppHandle,
+    state: State<'_, Arc<AppState>>,
+    hud: State<'_, Arc<HudController>>,
+    active: bool,
+) -> Result<FrontendStateSnapshot, String> {
+    apply_deck_active_state(&app, state.inner(), hud.inner(), active);
     Ok(state.build_snapshot())
 }
 
@@ -295,6 +332,11 @@ pub async fn trigger_key(
     key: NumpadKey,
 ) -> Result<(), String> {
     use tauri::Emitter;
+    // Enforce master Deck ON/OFF for Overlay HUD clicks too!
+    if !state.should_execute_interactive_key(key) {
+        return Ok(());
+    }
+
     let _ = app.emit(
         "numdeck://key-state",
         crate::actions::KeyStateEvent { key, pressed: true },
@@ -466,6 +508,108 @@ pub async fn test_soundboard_routing(
 pub async fn stop_all_sounds(soundboard: State<'_, SoundboardHandle>) -> Result<(), String> {
     soundboard.stop_all();
     Ok(())
+}
+
+#[tauri::command]
+pub async fn get_voice_bridge_status(
+    bridge: State<'_, Arc<VoiceBridgeController>>,
+) -> Result<VoiceBridgeStatus, String> {
+    let vb = Arc::clone(bridge.inner());
+    tokio::task::spawn_blocking(move || vb.status())
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn get_voice_bridge_level(bridge: State<'_, Arc<VoiceBridgeController>>) -> f32 {
+    bridge.current_mic_level()
+}
+
+#[tauri::command]
+pub async fn set_voice_bridge_enabled(
+    app: AppHandle,
+    state: State<'_, Arc<AppState>>,
+    bridge: State<'_, Arc<VoiceBridgeController>>,
+    enabled: bool,
+) -> Result<VoiceBridgeStatus, String> {
+    // When turning ON, auto-select the detected Virtual Cable as Primary Soundboard Output
+    // if the user hasn't picked one yet so Soundboard SFX immediately route into Discord/Games!
+    let sb_cfg = {
+        let mut cfg = state.config.write().map_err(|e| e.to_string())?;
+        cfg.settings.soundboard.voice_bridge_enabled = enabled;
+        if enabled {
+            let current_is_good_virtual = cfg
+                .settings
+                .soundboard
+                .output_device
+                .as_deref()
+                .map(|n| soundboard::virtual_cable_priority(n) >= 2)
+                .unwrap_or(false);
+            if !current_is_good_virtual {
+                let outputs = soundboard::list_audio_output_devices();
+                if let Some(vdev) = soundboard::pick_best_virtual_output(&outputs) {
+                    cfg.settings.soundboard.output_device = Some(vdev.name.clone());
+                }
+            }
+        }
+        let _ = config::save_config(&cfg);
+        cfg.settings.soundboard.clone()
+    };
+
+    let vb = Arc::clone(bridge.inner());
+    let status = tokio::task::spawn_blocking(move || vb.sync_from_settings(&sb_cfg))
+        .await
+        .map_err(|e| e.to_string())?;
+
+    // If starting failed (e.g. no driver or no mic), reflect enabled=false cleanly in config
+    if enabled && !status.active {
+        if let Ok(mut cfg) = state.config.write() {
+            cfg.settings.soundboard.voice_bridge_enabled = false;
+            let _ = config::save_config(&cfg);
+        }
+    }
+
+    emit_state_update(&app, state.inner());
+    Ok(status)
+}
+
+#[tauri::command]
+pub async fn install_vb_cable(
+    app: AppHandle,
+    state: State<'_, Arc<AppState>>,
+) -> Result<VbCableInstallResult, String> {
+    let result = voice_bridge::install_vb_cable_driver().await?;
+    if result.virtual_cable_detected {
+        if let Some(ref render_name) = result.detected_render_name {
+            if let Ok(mut cfg) = state.config.write() {
+                cfg.settings.soundboard.output_device = Some(render_name.clone());
+                let _ = config::save_config(&cfg);
+            }
+            emit_state_update(&app, state.inner());
+        }
+    }
+    Ok(result)
+}
+
+#[tauri::command]
+pub async fn restore_original_mic(
+    app: AppHandle,
+    state: State<'_, Arc<AppState>>,
+    bridge: State<'_, Arc<VoiceBridgeController>>,
+) -> Result<String, String> {
+    if let Ok(mut cfg) = state.config.write() {
+        cfg.settings.soundboard.voice_bridge_enabled = false;
+        let _ = config::save_config(&cfg);
+    }
+    let vb = Arc::clone(bridge.inner());
+    let restored = tokio::task::spawn_blocking(move || {
+        vb.shutdown_and_restore();
+        vb.manual_restore_mic()
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+    emit_state_update(&app, state.inner());
+    Ok(restored)
 }
 
 #[tauri::command]

@@ -172,7 +172,9 @@ export function NumpadDeckGrid() {
           <div className="flex items-center gap-2">
             <span
               className={`h-2 w-2 rounded-full ${
-                snapshot.deck_active
+                snapshot.keyboard_paused_by_mobile
+                  ? "bg-amber-400 shadow-[0_0_8px_#fbbf24]"
+                  : snapshot.deck_active
                   ? "bg-emerald-400 shadow-[0_0_8px_#34d399]"
                   : "bg-zinc-600"
               }`}
@@ -189,16 +191,32 @@ export function NumpadDeckGrid() {
               snapshot.mobile_status.connected_clients > 0 && (
                 <span
                   title={
-                    lang === "en"
+                    snapshot.keyboard_paused_by_mobile
+                      ? lang === "en"
+                        ? "Mobile-Only mode active — physical keyboard shortcuts paused"
+                        : "Mode Khusus HP aktif — tombol keyboard dimatikan sementara"
+                      : lang === "en"
                       ? `Mobile Companion connected (${snapshot.mobile_status.connected_clients})`
                       : `HP tersambung (${snapshot.mobile_status.connected_clients} perangkat)`
                   }
-                  className="flex items-center gap-1 rounded-full border border-emerald-500/45 bg-emerald-500/15 px-2 py-0.5 font-mono text-[9px] font-bold text-emerald-300"
+                  className={`flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[9px] font-bold ${
+                    snapshot.keyboard_paused_by_mobile
+                      ? "border-amber-500/45 bg-amber-500/15 text-amber-200"
+                      : "border-emerald-500/45 bg-emerald-500/15 text-emerald-300"
+                  }`}
                 >
-                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
+                  <span
+                    className={`h-1.5 w-1.5 animate-pulse rounded-full ${
+                      snapshot.keyboard_paused_by_mobile ? "bg-amber-400" : "bg-emerald-400"
+                    }`}
+                  />
                   <Smartphone size={10} />
                   <span>
-                    {lang === "en"
+                    {snapshot.keyboard_paused_by_mobile
+                      ? lang === "en"
+                        ? `Mobile (${snapshot.mobile_status.connected_clients}) · KB OFF`
+                        : `HP (${snapshot.mobile_status.connected_clients}) · KB MATI`
+                      : lang === "en"
                       ? `Mobile (${snapshot.mobile_status.connected_clients})`
                       : `HP (${snapshot.mobile_status.connected_clients})`}
                   </span>

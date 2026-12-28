@@ -351,6 +351,7 @@ impl MobileServerController {
         if let Ok(mut rt) = state.runtime.write() {
             rt.mobile_status = status;
         }
+        state.refresh_mobile_keyboard_pause();
     }
 
     /// Synchronizes the LAN Companion server lifecycle with `config.settings.mobile`.
@@ -989,6 +990,7 @@ enum MobileClientMsg {
     EnterFolder { folder_id: String },
     ExitFolder { #[serde(default)] to_root: bool },
     SetDeckActive { active: bool },
+    SetDisableKeyboard { disabled: bool },
     SetAudioVolume { app_id: Option<String>, volume: u8 },
     ToggleAudioMute { app_id: Option<String> },
     ToggleMicMute,
@@ -1012,19 +1014,33 @@ async fn handle_ws_session(
     emit_state_update(&app, &state);
 
     // Notify Desktop UI immediately when a phone connects
-    let is_id = state
-        .config
-        .read()
-        .map(|c| c.settings.language.eq_ignore_ascii_case("id"))
-        .unwrap_or(false);
+    let (is_id, kb_paused) = (
+        state
+            .config
+            .read()
+            .map(|c| c.settings.language.eq_ignore_ascii_case("id"))
+            .unwrap_or(false),
+        state.mobile_keyboard_paused.load(Ordering::Relaxed),
+    );
     let _ = app.emit(
         "numdeck://toast",
         ToastEvent {
             kind: "success".into(),
             message: if is_id {
-                format!("HP tersambung ke NumDeck ({count} perangkat)")
+                if kb_paused {
+                    format!("HP tersambung ({count}) — fungsi keyboard dimatikan sementara (Khusus HP)")
+                } else {
+                    format!("HP tersambung ke NumDeck ({count} perangkat)")
+                }
+            } else if kb_paused {
+                format!(
+                    "Mobile connected ({count}) — keyboard shortcuts paused (Mobile-Only)"
+                )
             } else {
-                format!("Mobile connected to NumDeck ({count} device{})", if count > 1 { "s" } else { "" })
+                format!(
+                    "Mobile connected to NumDeck ({count} device{})",
+                    if count > 1 { "s" } else { "" }
+                )
             },
         },
     );
@@ -1176,7 +1192,9 @@ fn cleanup_ws_client(
     } else {
         0
     };
+    let was_kb_paused = state.mobile_keyboard_paused.load(Ordering::Relaxed);
     controller.update_runtime_status(state, port, None);
+    let resumed_kb = was_kb_paused && !state.mobile_keyboard_paused.load(Ordering::Relaxed);
     emit_state_update(app, state);
 
     let is_id = state
@@ -1191,11 +1209,15 @@ fn cleanup_ws_client(
             message: if is_id {
                 if remaining > 0 {
                     format!("1 HP terputus (tersisa {remaining})")
+                } else if resumed_kb {
+                    "Koneksi HP terputus — fungsi keyboard aktif kembali".into()
                 } else {
                     "Koneksi HP terputus".into()
                 }
             } else if remaining > 0 {
                 format!("1 mobile disconnected ({remaining} remaining)")
+            } else if resumed_kb {
+                "Mobile disconnected — keyboard shortcuts resumed".into()
             } else {
                 "Mobile disconnected".into()
             },
@@ -1211,6 +1233,33 @@ async fn fire_mobile_key(
     controller: &Arc<MobileServerController>,
     key: NumpadKey,
 ) {
+    // Handle reserved NumLock toggle slot even while Deck is OFF (allows turning Deck ON/OFF)
+    if key == NumpadKey::NumLock && !state.is_numlock_slot_free() {
+        let press_ev = KeyStateEvent { key, pressed: true };
+        let _ = app.emit("numdeck://key-state", press_ev.clone());
+        controller.broadcast_key_state(&press_ev);
+        let app_rel = app.clone();
+        let ctrl_rel = Arc::clone(controller);
+        tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(145)).await;
+            let rel_ev = KeyStateEvent {
+                key,
+                pressed: false,
+            };
+            let _ = app_rel.emit("numdeck://key-state", rel_ev.clone());
+            ctrl_rel.broadcast_key_state(&rel_ev);
+        });
+
+        let next = !state.deck_active.load(Ordering::Relaxed);
+        crate::commands::apply_deck_active_state(app, state, hud, next);
+        return;
+    }
+
+    // Enforce master Deck ON/OFF for all mobile action tiles!
+    if !state.should_execute_interactive_key(key) {
+        return;
+    }
+
     let press_ev = KeyStateEvent { key, pressed: true };
     let _ = app.emit("numdeck://key-state", press_ev.clone());
     controller.broadcast_key_state(&press_ev);
@@ -1226,14 +1275,6 @@ async fn fire_mobile_key(
         let _ = app_rel.emit("numdeck://key-state", rel_ev.clone());
         ctrl_rel.broadcast_key_state(&rel_ev);
     });
-
-    if key == NumpadKey::NumLock && !state.is_numlock_slot_free() {
-        let next = !state.deck_active.load(Ordering::Relaxed);
-        state.deck_active.store(next, Ordering::Relaxed);
-        state.manual_deck_override.store(!next, Ordering::Relaxed);
-        emit_state_update(app, state);
-        return;
-    }
 
     if let Some(binding) = state.resolve_key_binding(key) {
         if !matches!(binding.action, Action::None) {
@@ -1329,9 +1370,33 @@ async fn dispatch_mobile_command(
             emit_state_update(app, state);
         }
         MobileClientMsg::SetDeckActive { active } => {
-            state.deck_active.store(active, Ordering::Relaxed);
-            state.manual_deck_override.store(!active, Ordering::Relaxed);
+            crate::commands::apply_deck_active_state(app, state, hud, active);
+        }
+        MobileClientMsg::SetDisableKeyboard { disabled } => {
+            let is_id = if let Ok(mut cfg) = state.config.write() {
+                cfg.settings.mobile.disable_keyboard_when_connected = disabled;
+                let _ = crate::config::save_config(&cfg);
+                cfg.settings.language.eq_ignore_ascii_case("id")
+            } else {
+                false
+            };
+            state.refresh_mobile_keyboard_pause();
             emit_state_update(app, state);
+            emit_toast(
+                app,
+                "info",
+                if is_id {
+                    if disabled {
+                        "Mode Khusus HP aktif — tombol keyboard dinonaktifkan"
+                    } else {
+                        "Tombol keyboard diaktifkan kembali"
+                    }
+                } else if disabled {
+                    "Mobile-Only enabled — physical keyboard paused"
+                } else {
+                    "Physical keyboard shortcuts re-enabled"
+                },
+            );
         }
         MobileClientMsg::SetAudioVolume { app_id, volume } => {
             let vol = volume.min(100);

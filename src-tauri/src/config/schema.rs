@@ -605,6 +605,10 @@ impl Default for ObsSettings {
     }
 }
 
+fn default_mic_gain() -> f32 {
+    1.0
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct SoundboardSettings {
     /// Primary playback device for Soundboard SFX (`None` = Windows Default Speaker).
@@ -620,6 +624,20 @@ pub struct SoundboardSettings {
     /// Relative monitor volume multiplier (`0.0..=1.5`, default `0.85`).
     #[serde(default = "default_sound_volume")]
     pub monitor_volume: f32,
+    /// Enable Built-in Voice Bridge: mixes your Real Microphone + Soundboard SFX into a Virtual Audio Cable
+    /// simultaneously so Discord & Games hear both your voice and your sound effects without VoiceMeeter!
+    #[serde(default)]
+    pub voice_bridge_enabled: bool,
+    /// Real physical microphone name for Voice Bridge (`None` = auto-pick Windows default real microphone).
+    #[serde(default)]
+    pub voice_bridge_mic_device: Option<String>,
+    /// Real microphone gain multiplier inside Voice Bridge (`0.2..=2.0`, default `1.0`).
+    #[serde(default = "default_mic_gain")]
+    pub voice_bridge_mic_gain: f32,
+    /// Automatically switch Windows Default Recording/Communication Microphone to the matching Virtual Mic
+    /// (`CABLE Output`, etc.) when Voice Bridge starts, and restore the original microphone on stop / app exit.
+    #[serde(default = "default_true")]
+    pub voice_bridge_auto_default_mic: bool,
 }
 
 impl Default for SoundboardSettings {
@@ -629,6 +647,10 @@ impl Default for SoundboardSettings {
             monitor_enabled: true,
             monitor_device: None,
             monitor_volume: default_sound_volume(),
+            voice_bridge_enabled: false,
+            voice_bridge_mic_device: None,
+            voice_bridge_mic_gain: default_mic_gain(),
+            voice_bridge_auto_default_mic: true,
         }
     }
 }
@@ -657,6 +679,10 @@ pub struct MobileSettings {
     pub token: String,
     #[serde(default)]
     pub preferred_ip: Option<String>,
+    /// When enabled, automatically pauses physical keyboard shortcuts while at least one
+    /// phone/tablet is connected (Mobile-Only Mode to prevent accidental Numpad presses).
+    #[serde(default)]
+    pub disable_keyboard_when_connected: bool,
 }
 
 impl Default for MobileSettings {
@@ -666,6 +692,7 @@ impl Default for MobileSettings {
             port: default_mobile_port(),
             token: generate_mobile_token(),
             preferred_ip: None,
+            disable_keyboard_when_connected: false,
         }
     }
 }

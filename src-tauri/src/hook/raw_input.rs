@@ -613,6 +613,21 @@ unsafe extern "system" fn raw_input_wnd_proc(
         return DefWindowProcW(hwnd, msg, wparam, lparam);
     }
 
+    // Mobile-Only Mode: pause dedicated 2nd-keyboard shortcuts while a phone is connected
+    if ctx.state.mobile_keyboard_paused.load(Ordering::Relaxed) {
+        if is_up {
+            if let Some(nk) = ctx.state.resolve_physical_trigger(vk, is_extended) {
+                let bit = nk.bit_mask();
+                let was_down =
+                    (ctx.state.pressed_mask.fetch_and(!bit, Ordering::AcqRel) & bit) != 0;
+                if was_down {
+                    let _ = ctx.tx.send(HookEvent::KeyUp(nk));
+                }
+            }
+        }
+        return DefWindowProcW(hwnd, msg, wparam, lparam);
+    }
+
     let Some(info) = kb_info else {
         return DefWindowProcW(hwnd, msg, wparam, lparam);
     };

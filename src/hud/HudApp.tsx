@@ -255,6 +255,7 @@ export function HudApp() {
       toggleDeck();
       return;
     }
+    if (!snapshot.deck_active) return;
     tauriApi.triggerKey(key).catch(() => {});
   };
 
@@ -388,9 +389,11 @@ export function HudApp() {
                   : "Ketik Normal (klik untuk aktifkan Deck)"
               }
               className={`h-2.5 w-2.5 shrink-0 rounded-full transition-all ${
-                snapshot.deck_active
-                  ? "bg-emerald-400 shadow-[0_0_9px_#34d399]"
-                  : "bg-zinc-500 hover:bg-zinc-300"
+                !snapshot.deck_active
+                  ? "bg-zinc-500 hover:bg-zinc-300"
+                  : snapshot.keyboard_paused_by_mobile
+                  ? "bg-amber-400 shadow-[0_0_9px_#fbbf24]"
+                  : "bg-emerald-400 shadow-[0_0_9px_#34d399]"
               }`}
             />
             <div
@@ -613,11 +616,27 @@ export function HudApp() {
                   : "Ketik Normal (klik untuk toggle)"
               }
               className={`h-2.5 w-2.5 shrink-0 rounded-full transition-all ${
-                snapshot.deck_active
-                  ? "bg-emerald-400 shadow-[0_0_8px_#34d399]"
-                  : "bg-zinc-500 hover:bg-zinc-300"
+                !snapshot.deck_active
+                  ? "bg-zinc-500 hover:bg-zinc-300"
+                  : snapshot.keyboard_paused_by_mobile
+                  ? "bg-amber-400 shadow-[0_0_8px_#fbbf24]"
+                  : "bg-emerald-400 shadow-[0_0_8px_#34d399]"
               }`}
             />
+            {!snapshot.deck_active && !hudCfg.click_through && (
+              <button
+                type="button"
+                {...onLeftPress(toggleDeck)}
+                title={
+                  lang === "en"
+                    ? "NumDeck is OFF — click to turn ON"
+                    : "NumDeck MATI — klik untuk menyalakan"
+                }
+                className="shrink-0 rounded-full border border-zinc-500/40 bg-zinc-500/20 px-1.5 py-0.5 font-mono text-[9px] font-bold leading-none text-zinc-300 hover:border-emerald-400/50 hover:bg-emerald-500/20 hover:text-emerald-200"
+              >
+                OFF
+              </button>
+            )}
             <div
               {...dragHandlers}
               className="flex min-w-0 flex-1 cursor-move items-center gap-1 py-0.5"
@@ -665,14 +684,25 @@ export function HudApp() {
                 snapshot.mobile_status.connected_clients > 0 && (
                   <span
                     title={
-                      lang === "en"
+                      snapshot.keyboard_paused_by_mobile
+                        ? lang === "en"
+                          ? `Mobile-Only (${snapshot.mobile_status.connected_clients}) — keyboard paused`
+                          : `Khusus HP (${snapshot.mobile_status.connected_clients}) — keyboard dimatikan`
+                        : lang === "en"
                         ? `Phone connected (${snapshot.mobile_status.connected_clients})`
                         : `HP tersambung (${snapshot.mobile_status.connected_clients})`
                     }
-                    className="ml-1 flex shrink-0 items-center gap-0.5 rounded-full bg-emerald-500/20 px-1.5 py-0.5 font-mono text-[9px] font-bold leading-none text-emerald-300"
+                    className={`ml-1 flex shrink-0 items-center gap-0.5 rounded-full px-1.5 py-0.5 font-mono text-[9px] font-bold leading-none ${
+                      snapshot.keyboard_paused_by_mobile
+                        ? "bg-amber-500/20 text-amber-200"
+                        : "bg-emerald-500/20 text-emerald-300"
+                    }`}
                   >
                     <Smartphone size={9} />
-                    <span>{snapshot.mobile_status.connected_clients}</span>
+                    <span>
+                      {snapshot.mobile_status.connected_clients}
+                      {snapshot.keyboard_paused_by_mobile && currentW >= 320 ? " · KB OFF" : ""}
+                    </span>
                   </span>
                 )}
             </div>
@@ -860,7 +890,7 @@ export function HudApp() {
                 onSelect={() => {}}
                 onDoubleClick={() => {}}
                 onPressDown={
-                  !hudCfg.click_through
+                  !hudCfg.click_through && (isNumLockReserved || snapshot.deck_active)
                     ? () => handleInteractiveTilePress(key, isNumLockReserved)
                     : undefined
                 }

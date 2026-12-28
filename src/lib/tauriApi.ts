@@ -17,6 +17,8 @@ import type {
   ObsSettings,
   RecordedTriggerEvent,
   ToastEvent,
+  VbCableInstallResult,
+  VoiceBridgeStatus,
 } from "../types/deck";
 
 const iconCache = new Map<string, string>();
@@ -83,6 +85,18 @@ export const tauriApi = {
   testSoundboardRouting: () => invoke<string>("test_soundboard_routing"),
 
   stopAllSounds: () => invoke<void>("stop_all_sounds"),
+
+  getVoiceBridgeStatus: () =>
+    invoke<VoiceBridgeStatus>("get_voice_bridge_status"),
+
+  getVoiceBridgeLevel: () => invoke<number>("get_voice_bridge_level"),
+
+  setVoiceBridgeEnabled: (enabled: boolean) =>
+    invoke<VoiceBridgeStatus>("set_voice_bridge_enabled", { enabled }),
+
+  installVbCable: () => invoke<VbCableInstallResult>("install_vb_cable"),
+
+  restoreOriginalMic: () => invoke<string>("restore_original_mic"),
 
   getMobileStatus: () => invoke<MobileRuntimeStatus>("get_mobile_status"),
 

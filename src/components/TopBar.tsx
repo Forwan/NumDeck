@@ -3,6 +3,7 @@ import {
   EyeOff,
   Globe,
   Keyboard,
+  KeyboardOff,
   Lock,
   LockOpen,
   Maximize2,
@@ -66,6 +67,8 @@ export function TopBar({ onOpenProfiles, onOpenSettings }: TopBarProps) {
     });
   };
 
+  const kbPausedByMobile = Boolean(snapshot.keyboard_paused_by_mobile);
+
   const toggleDeckMode = async (e: React.MouseEvent<HTMLButtonElement>) => {
     e.currentTarget.blur();
     const next = await tauriApi.setDeckActive(!snapshot.deck_active);
@@ -124,9 +127,9 @@ export function TopBar({ onOpenProfiles, onOpenSettings }: TopBarProps) {
       : `${t(lang, "hotkeyHint")}: ${snapshot.config.settings.custom_toggle_hotkey.join("+")}`;
 
   return (
-    <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-white/[0.07] bg-[#10131c] px-4">
+    <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-white/[0.07] bg-[#10131c] px-3.5">
       {/* Brand + Deck Mode Status Pill */}
-      <div className="flex items-center gap-3">
+      <div className="flex shrink-0 items-center gap-2.5">
         <div className="flex items-center gap-2">
           <NumDeckLogo size={34} className="shrink-0 drop-shadow-[0_4px_12px_rgba(56,189,248,0.22)]" />
           <div>
@@ -140,9 +143,15 @@ export function TopBar({ onOpenProfiles, onOpenSettings }: TopBarProps) {
         <button
           type="button"
           onClick={toggleDeckMode}
-          title={toggleHint}
+          title={
+            snapshot.deck_active && kbPausedByMobile
+              ? lang === "en"
+                ? "Deck Active (Mobile-Only — PC keyboard paused). Click to turn NumDeck OFF for all devices."
+                : "Deck Aktif (Khusus HP — keyboard PC dimatikan). Klik untuk mematikan NumDeck di semua perangkat."
+              : toggleHint
+          }
           className={[
-            "flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-all",
+            "flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-semibold transition-all",
             snapshot.deck_active
               ? "border-emerald-500/50 bg-emerald-500/15 text-emerald-300 shadow-[0_0_16px_rgba(16,185,129,0.22)] hover:bg-emerald-500/25"
               : "border-zinc-700 bg-zinc-800/70 text-zinc-400 hover:border-zinc-500 hover:text-zinc-200",
@@ -302,14 +311,14 @@ export function TopBar({ onOpenProfiles, onOpenSettings }: TopBarProps) {
       </div>
 
       {/* Right Controls: HUD Quick Controls (Mode + Minimize + Hide/Show) + Settings */}
-      <div className="flex items-center gap-2">
-        <div className="flex items-center rounded-xl border border-white/10 bg-[#0b0d14] p-0.5">
+      <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex shrink-0 items-center rounded-xl border border-white/10 bg-[#0b0d14] p-0.5">
           <button
             type="button"
             onClick={cycleHudMode}
             title={lang === "en" ? "Cycle HUD mode" : "Ganti mode HUD"}
             className={[
-              "flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors",
+              "flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-1 text-xs font-medium transition-colors",
               hudMode === "pinned"
                 ? "bg-violet-500/20 text-violet-200"
                 : hudMode === "auto_peek"
@@ -463,16 +472,94 @@ export function TopBar({ onOpenProfiles, onOpenSettings }: TopBarProps) {
           const mRunning = Boolean(snapshot.mobile_status?.running);
           const mCount = snapshot.mobile_status?.connected_clients ?? 0;
           const mConnected = mRunning && mCount > 0;
+          const disableKbOnMobile = Boolean(
+            snapshot.config.settings.mobile?.disable_keyboard_when_connected
+          );
+
+          const toggleMobileOnlyKb = async (e: React.MouseEvent<HTMLButtonElement>) => {
+            e.currentTarget.blur();
+            const nextVal = !disableKbOnMobile;
+            await mutateConfig((cfg) => {
+              cfg.settings.mobile = {
+                enabled: cfg.settings.mobile?.enabled ?? true,
+                port: cfg.settings.mobile?.port ?? 8765,
+                token: cfg.settings.mobile?.token ?? "",
+                preferred_ip: cfg.settings.mobile?.preferred_ip ?? null,
+                disable_keyboard_when_connected: nextVal,
+              };
+            });
+            pushToast(
+              "info",
+              lang === "en"
+                ? nextVal
+                  ? "Mobile-Only ON — PC keyboard shortcuts paused"
+                  : "Mobile-Only OFF — PC keyboard shortcuts re-enabled"
+                : nextVal
+                ? "Mode Khusus HP AKTIF — fungsi keyboard PC dimatikan"
+                : "Mode Khusus HP MATI — fungsi keyboard PC aktif kembali"
+            );
+          };
+
+          if (mConnected) {
+            return (
+              <>
+                <button
+                  type="button"
+                  onClick={() => onOpenSettings("mobile")}
+                  title={
+                    lang === "en"
+                      ? `Phone connected (${mCount} device${mCount > 1 ? "s" : ""}) — click for Mobile Remote settings`
+                      : `HP tersambung (${mCount} perangkat) — klik untuk pengaturan Mobile Remote`
+                  }
+                  className="flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl border border-emerald-500/55 bg-emerald-500/15 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-300 shadow-[0_0_12px_rgba(16,185,129,0.22)] transition-all hover:bg-emerald-500/25 active:scale-95"
+                >
+                  <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
+                  <Smartphone size={13} />
+                  <span className="font-mono text-[10px] font-bold">
+                    <span className="hidden 2xl:inline">
+                      {lang === "en" ? "Mobile · " : "HP · "}
+                    </span>
+                    {mCount}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={toggleMobileOnlyKb}
+                  title={
+                    disableKbOnMobile
+                      ? lang === "en"
+                        ? "Mobile-Only ON (PC keyboard shortcuts paused) — click to re-enable PC keyboard"
+                        : "Khusus HP AKTIF (tombol keyboard PC dimatikan) — klik untuk aktifkan lagi keyboard PC"
+                      : lang === "en"
+                      ? "PC keyboard active alongside phone — click to pause PC keyboard (Mobile-Only mode)"
+                      : "Keyboard PC ikut aktif — klik untuk matikan keyboard PC sementara (Khusus HP)"
+                  }
+                  className={`flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold shadow-sm transition-all active:scale-95 ${
+                    disableKbOnMobile
+                      ? "border-amber-500/65 bg-amber-500/20 text-amber-200 shadow-[0_0_12px_rgba(245,158,11,0.2)] hover:bg-amber-500/30"
+                      : "border-white/15 bg-white/10 text-zinc-200 hover:border-amber-400/50 hover:bg-amber-500/15 hover:text-amber-200"
+                  }`}
+                >
+                  {disableKbOnMobile ? <KeyboardOff size={13} /> : <Keyboard size={13} />}
+                  <span className="font-mono text-[10px] font-bold">
+                    {disableKbOnMobile
+                      ? lang === "en"
+                        ? "KB OFF"
+                        : "KB MATI"
+                      : "KB ON"}
+                  </span>
+                </button>
+              </>
+            );
+          }
+
           return (
             <button
               type="button"
               onClick={() => onOpenSettings("mobile")}
               title={
-                mConnected
-                  ? lang === "en"
-                    ? `Phone connected (${mCount} device${mCount > 1 ? "s" : ""}) — click for Mobile Remote settings`
-                    : `HP tersambung (${mCount} perangkat) — klik untuk pengaturan Mobile Remote`
-                  : mRunning
+                mRunning
                   ? lang === "en"
                     ? "Mobile Remote ready (waiting for phone) — click to show QR Code"
                     : "Mobile Remote aktif (menunggu HP) — klik untuk tampilkan QR Code"
@@ -481,22 +568,13 @@ export function TopBar({ onOpenProfiles, onOpenSettings }: TopBarProps) {
                   : "Mobile Remote MATI — klik untuk sambungkan HP"
               }
               className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold transition-all ${
-                mConnected
-                  ? "border-emerald-500/55 bg-emerald-500/15 text-emerald-300 shadow-[0_0_14px_rgba(16,185,129,0.25)] hover:bg-emerald-500/25"
-                  : mRunning
+                mRunning
                   ? "border-sky-500/40 bg-sky-500/12 text-sky-300 hover:bg-sky-500/20"
                   : "border-white/10 bg-white/5 text-zinc-400 hover:border-white/20 hover:bg-white/10 hover:text-zinc-200"
               }`}
             >
-              {mConnected && (
-                <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
-              )}
               <Smartphone size={13} />
-              {mConnected ? (
-                <span className="font-mono text-[10px] font-bold">
-                  {lang === "en" ? `Mobile · ${mCount}` : `HP · ${mCount}`}
-                </span>
-              ) : mRunning ? (
+              {mRunning ? (
                 <span className="font-mono text-[10px] font-bold">LAN</span>
               ) : null}
             </button>

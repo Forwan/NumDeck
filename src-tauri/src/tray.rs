@@ -1,7 +1,6 @@
 use crate::actions;
-use crate::actions::input::set_physical_numlock;
 use crate::config;
-use crate::config::schema::{HudMode, KeyboardInputMode, ToggleMode};
+use crate::config::schema::HudMode;
 use crate::hud::HudController;
 use crate::perf;
 use crate::state::AppState;
@@ -24,6 +23,7 @@ fn is_indonesian(state: &AppState) -> bool {
 
 fn tray_tooltip(state: &AppState) -> String {
     let active = state.deck_active.load(Ordering::Relaxed);
+    let kb_paused = state.mobile_keyboard_paused.load(Ordering::Relaxed);
     let id_lang = is_indonesian(state);
     let mobile_count = state
         .runtime
@@ -36,11 +36,19 @@ fn tray_tooltip(state: &AppState) -> String {
             }
         })
         .unwrap_or(0);
-    let base = match (id_lang, active) {
-        (true, true) => "NumDeck — Deck Mode AKTIF",
-        (true, false) => "NumDeck — Mode Ketik Normal",
-        (false, true) => "NumDeck — Deck Mode ACTIVE",
-        (false, false) => "NumDeck — Typing Mode",
+    let base = if kb_paused {
+        if id_lang {
+            "NumDeck — Khusus HP (Keyboard Mati)"
+        } else {
+            "NumDeck — Mobile-Only (Keyboard Paused)"
+        }
+    } else {
+        match (id_lang, active) {
+            (true, true) => "NumDeck — Deck Mode AKTIF",
+            (true, false) => "NumDeck — Mode Ketik Normal",
+            (false, true) => "NumDeck — Deck Mode ACTIVE",
+            (false, false) => "NumDeck — Typing Mode",
+        }
     };
     if mobile_count > 0 {
         if id_lang {
@@ -68,6 +76,7 @@ fn build_tray_menu(app: &AppHandle, state: &AppState) -> tauri::Result<Menu<taur
         hud_opacity,
         mobile_running,
         mobile_clients,
+        mobile_disable_kb,
     ) = {
         let cfg = state.config.read().unwrap();
         let rt = state.runtime.read().unwrap();
@@ -86,6 +95,7 @@ fn build_tray_menu(app: &AppHandle, state: &AppState) -> tauri::Result<Menu<taur
             cfg.settings.hud.opacity,
             rt.mobile_status.running,
             rt.mobile_status.connected_clients,
+            cfg.settings.mobile.disable_keyboard_when_connected,
         )
     };
 
@@ -266,7 +276,7 @@ fn build_tray_menu(app: &AppHandle, state: &AppState) -> tauri::Result<Menu<taur
         None::<&str>,
     )?)?;
 
-    let mobile_status_item = if mobile_running {
+    let (mobile_status_item, mobile_pause_kb_item) = if mobile_running {
         let label = if mobile_clients > 0 {
             if lang_id {
                 format!("● Mobile Remote: {mobile_clients} HP Tersambung")
@@ -280,15 +290,24 @@ fn build_tray_menu(app: &AppHandle, state: &AppState) -> tauri::Result<Menu<taur
             )
             .to_string()
         };
-        Some(MenuItem::with_id(
+        let status_item = MenuItem::with_id(app, "tray-mobile-status", label, false, None::<&str>)?;
+        let pause_item = MenuItem::with_id(
             app,
-            "tray-mobile-status",
-            label,
-            false,
+            "tray-mobile::toggle_pause_kb",
+            format!(
+                "{}{}",
+                mark(mobile_disable_kb),
+                tr(
+                    "Pause Keyboard When Phone Connected",
+                    "Matikan Keyboard Saat HP Tersambung"
+                )
+            ),
+            true,
             None::<&str>,
-        )?)
+        )?;
+        (Some(status_item), Some(pause_item))
     } else {
-        None
+        (None, None)
     };
 
     let open_item = MenuItem::with_id(
@@ -314,6 +333,9 @@ fn build_tray_menu(app: &AppHandle, state: &AppState) -> tauri::Result<Menu<taur
     ];
     if let Some(ref m_item) = mobile_status_item {
         items.push(m_item);
+    }
+    if let Some(ref mp_item) = mobile_pause_kb_item {
+        items.push(mp_item);
     }
     items.extend_from_slice(&[
         &sep1,
@@ -428,40 +450,17 @@ pub fn setup_tray(
                         }
                         actions::emit_state_update(&app_c, &state_c);
                     }
-                } else if id == "tray-toggle-deck" {
-                    let mode = ToggleMode::from_u8(state_c.toggle_mode.load(Ordering::Relaxed));
-                    let kb_mode =
-                        KeyboardInputMode::from_u8(state_c.keyboard_mode.load(Ordering::Relaxed));
-                    let ignore_nl_dedicated = kb_mode == KeyboardInputMode::SpecificDevice
-                        && state_c.dedicated_ignore_numlock.load(Ordering::Relaxed);
-                    let target_active = !state_c.deck_active.load(Ordering::Relaxed);
-                    state_c.pressed_mask.store(0, Ordering::Relaxed);
-                    if ignore_nl_dedicated
-                        || matches!(mode, ToggleMode::CustomHotkey | ToggleMode::AlwaysOn)
-                    {
-                        state_c
-                            .manual_deck_override
-                            .store(!target_active, Ordering::Relaxed);
-                        state_c.deck_active.store(target_active, Ordering::Relaxed);
-                    } else {
-                        let desired_nl = match mode {
-                            ToggleMode::NumLockOff => !target_active,
-                            ToggleMode::NumLockOn => target_active,
-                            ToggleMode::CustomHotkey | ToggleMode::AlwaysOn => false,
-                        };
-                        let actual_nl = set_physical_numlock(desired_nl);
-                        state_c.numlock_on.store(actual_nl, Ordering::Relaxed);
-                        state_c.deck_active.store(target_active, Ordering::Relaxed);
-                        state_c
-                            .manual_deck_override
-                            .store(actual_nl != desired_nl, Ordering::Relaxed);
+                } else if id == "tray-mobile::toggle_pause_kb" {
+                    if let Ok(mut cfg) = state_c.config.write() {
+                        cfg.settings.mobile.disable_keyboard_when_connected =
+                            !cfg.settings.mobile.disable_keyboard_when_connected;
+                        let _ = config::save_config(&cfg);
                     }
+                    state_c.refresh_mobile_keyboard_pause();
                     actions::emit_state_update(&app_c, &state_c);
-                    if target_active {
-                        hud_c.trigger_auto_peek(&app_c, &state_c);
-                    } else {
-                        hud_c.sync_visibility(&app_c, &state_c);
-                    }
+                } else if id == "tray-toggle-deck" {
+                    let target_active = !state_c.deck_active.load(Ordering::Relaxed);
+                    crate::commands::apply_deck_active_state(&app_c, &state_c, &hud_c, target_active);
                 } else if let Some(profile_id) = id.strip_prefix("tray-profile::") {
                     if let Ok(mut rt) = state_c.runtime.write() {
                         rt.active_profile_id = profile_id.to_string();

@@ -407,6 +407,24 @@ unsafe extern "system" fn low_level_keyboard_proc(
 
     let vk = kb.vkCode;
     let is_extended = (kb.flags.0 & LLKHF_EXTENDED.0) != 0;
+
+    // 2b. Mobile-Only Mode: pause all physical keyboard shortcuts while a phone is connected
+    //     so accidental Numpad / keyboard presses pass through as normal typing!
+    if ctx.state.mobile_keyboard_paused.load(Ordering::Relaxed) {
+        if is_up {
+            if let Some(nk) = ctx.state.resolve_physical_trigger(vk, is_extended) {
+                let bit = nk.bit_mask();
+                let was_intercepted =
+                    (ctx.state.pressed_mask.fetch_and(!bit, Ordering::AcqRel) & bit) != 0;
+                if was_intercepted {
+                    let _ = ctx.tx.send(HookEvent::KeyUp(nk));
+                    return LRESULT(1);
+                }
+            }
+        }
+        return CallNextHookEx(None, code, wparam, lparam);
+    }
+
     let mode = ToggleMode::from_u8(ctx.state.toggle_mode.load(Ordering::Relaxed));
 
     // 3. Handle Custom Toggle Hotkey mode (works in both AllKeyboards and SpecificDevice modes)

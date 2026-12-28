@@ -3,6 +3,7 @@ import {
   Copy,
   ExternalLink,
   Info,
+  KeyboardOff,
   KeyRound,
   RefreshCw,
   Shield,
@@ -288,6 +289,49 @@ export function MobileRemoteTab({
             )}
           </button>
         </div>
+
+        {/* Mobile-Only Mode: Pause physical keyboard while phone is connected */}
+        <label
+          className={`mt-2.5 flex cursor-pointer items-center justify-between gap-3 rounded-xl border px-3 py-2.5 transition-colors ${
+            settings.disable_keyboard_when_connected
+              ? "border-amber-500/45 bg-amber-500/10"
+              : "border-white/10 bg-[#0b0d14] hover:border-white/20"
+          }`}
+        >
+          <div className="flex min-w-0 items-start gap-2">
+            <KeyboardOff
+              size={15}
+              className={`mt-0.5 shrink-0 ${
+                settings.disable_keyboard_when_connected ? "text-amber-300" : "text-zinc-400"
+              }`}
+            />
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-zinc-100">
+                <span>
+                  {lang === "en"
+                    ? "Disable keyboard shortcuts while phone is connected"
+                    : "Matikan fungsi keyboard saat HP tersambung"}
+                </span>
+                {settings.disable_keyboard_when_connected && connectedClients > 0 && (
+                  <span className="rounded-full border border-amber-500/45 bg-amber-500/20 px-1.5 py-0.5 font-mono text-[9px] font-bold text-amber-200">
+                    {lang === "en" ? "KB PAUSED" : "KB MATI"}
+                  </span>
+                )}
+              </div>
+              <p className="mt-0.5 text-[11px] text-zinc-400">
+                {lang === "en"
+                  ? "Mobile-Only mode: prevents accidental Numpad presses on your PC keyboard while using your phone. Automatically resumes when the phone disconnects."
+                  : "Mode Khusus HP: mencegah tombol Numpad di keyboard PC kepencet tidak sengaja saat pakai HP. Otomatis aktif kembali saat HP terputus."}
+              </p>
+            </div>
+          </div>
+          <input
+            type="checkbox"
+            checked={Boolean(settings.disable_keyboard_when_connected)}
+            onChange={(e) => onUpdate({ disable_keyboard_when_connected: e.target.checked })}
+            className="h-4 w-4 shrink-0 accent-amber-500"
+          />
+        </label>
 
         {runtimeStatus?.last_error && (
           <div className="mt-2 rounded-lg border border-rose-500/40 bg-rose-500/10 px-2.5 py-1.5 text-[11px] text-rose-300">

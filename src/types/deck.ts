@@ -270,12 +270,46 @@ export interface SoundboardSettings {
   monitor_enabled: boolean;
   monitor_device: string | null;
   monitor_volume: number;
+  voice_bridge_enabled?: boolean;
+  voice_bridge_mic_device?: string | null;
+  voice_bridge_mic_gain?: number;
+  voice_bridge_auto_default_mic?: boolean;
 }
 
 export interface AudioOutputDeviceInfo {
   name: string;
   is_default: boolean;
   is_virtual: boolean;
+}
+
+export interface AudioInputDeviceInfo {
+  id: string;
+  name: string;
+  is_default: boolean;
+  is_virtual: boolean;
+}
+
+export interface VoiceBridgeStatus {
+  active: boolean;
+  mic_device_name: string | null;
+  virtual_render_name: string | null;
+  virtual_capture_name: string | null;
+  default_mic_switched: boolean;
+  previous_default_mic_name: string | null;
+  has_virtual_cable: boolean;
+  mic_level: number;
+  last_error: string | null;
+  input_devices: AudioInputDeviceInfo[];
+  output_devices: AudioOutputDeviceInfo[];
+}
+
+export interface VbCableInstallResult {
+  installed: boolean;
+  virtual_cable_detected: boolean;
+  detected_render_name: string | null;
+  detected_capture_name: string | null;
+  reboot_recommended: boolean;
+  message: string;
 }
 
 export interface LocalIpInfo {
@@ -292,6 +326,7 @@ export interface MobileSettings {
   port: number;
   token: string;
   preferred_ip: string | null;
+  disable_keyboard_when_connected?: boolean;
 }
 
 export interface MobileRuntimeStatus {
@@ -349,6 +384,7 @@ export interface FrontendStateSnapshot {
   audio_sessions: AudioAppSession[];
   obs_status?: ObsLiveStatus;
   mobile_status?: MobileRuntimeStatus;
+  keyboard_paused_by_mobile?: boolean;
 }
 
 export interface ObsLiveStatus {

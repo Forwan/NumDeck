@@ -3,6 +3,8 @@ import {
   ChevronDown,
   ChevronUp,
   CornerUpLeft,
+  Keyboard,
+  KeyboardOff,
   KeyRound,
   LogOut,
   Maximize,
@@ -367,6 +369,7 @@ function MobileTouchTile({
     : `${effectiveAccent}48`;
 
   const hasContent = Boolean(binding || isNumLockReserved || isAutoBack);
+  const isBlockedByDeckOff = !deckActive && !isNumLockReserved;
   const iconSize = landscape ? 24 : 26;
   const labelColor = isLight
     ? isAnyDanger
@@ -397,9 +400,9 @@ function MobileTouchTile({
   return (
     <button
       type="button"
-      disabled={!hasContent}
+      disabled={!hasContent || isBlockedByDeckOff}
       onPointerDown={(e) => {
-        if (!hasContent) return;
+        if (!hasContent || isBlockedByDeckOff) return;
         e.preventDefault();
         vibrateTap(12);
         onPressStart();
@@ -423,7 +426,11 @@ function MobileTouchTile({
         "deck-keycap relative flex flex-col items-center justify-center overflow-hidden rounded-2xl border p-2 text-center select-none outline-none",
         hasContent ? (isLight ? "nd-glass-tile" : "nd-oled-tile") : "deck-keycap-empty opacity-45",
         isAnyDanger && !isPressed ? "deck-keycap-latched" : "",
-        obsStateDimmed && !isPressed ? "opacity-70" : "",
+        isBlockedByDeckOff
+          ? "opacity-40"
+          : obsStateDimmed && !isPressed
+          ? "opacity-70"
+          : "",
         isPressed ? "deck-keycap-pressed" : "",
       ].join(" ")}
     >
@@ -497,7 +504,7 @@ function MobileTouchTile({
             className="font-mono text-[10px] font-bold uppercase"
             style={{ color: labelColor }}
           >
-            {deckActive ? "DECK ON" : "NUMPAD"}
+            {deckActive ? "DECK ON" : "DECK OFF"}
           </span>
           <span className="text-[9px] text-zinc-500">LED {numlockOn ? "ON" : "OFF"}</span>
         </div>
@@ -903,6 +910,18 @@ export default function MobileApp() {
 
   const inFolder = snapshot.folder_breadcrumbs.length > 0;
   const numLockFree = isNumLockSlotFree(snapshot.config.settings);
+  const disableKbWhenConnected = Boolean(
+    snapshot.config.settings.mobile?.disable_keyboard_when_connected
+  );
+  const toggleDisableKeyboard = () => {
+    vibrateTap(10);
+    sendWs({ type: "set_disable_keyboard", disabled: !disableKbWhenConnected });
+  };
+  const toggleMasterDeckActive = () => {
+    vibrateTap(12);
+    sendWs({ type: "set_deck_active", active: !snapshot.deck_active });
+  };
+  const isIdLang = snapshot.config.settings.language === "id";
   const activeMixerSession = snapshot.selected_audio_app
     ? snapshot.audio_sessions.find(
         (s) => s.app_id.toLowerCase() === snapshot.selected_audio_app?.toLowerCase()
@@ -916,6 +935,8 @@ export default function MobileApp() {
     : snapshot.speaker_muted;
 
   const startKeyHold = (key: NumpadKey) => {
+    const isNumLockToggle = !numLockFree && key === "NumLock";
+    if (!snapshot.deck_active && !isNumLockToggle) return;
     heldKeyRef.current = key;
     sendWs({ type: "key_hold_start", key });
   };
@@ -972,6 +993,22 @@ export default function MobileApp() {
           <div className="flex shrink-0 items-center gap-1 sm:hidden">
             <button
               type="button"
+              onClick={toggleDisableKeyboard}
+              title={
+                disableKbWhenConnected
+                  ? "Mobile-Only ON (PC keyboard paused) — tap to re-enable PC keyboard"
+                  : "PC keyboard active — tap to pause PC keyboard (Mobile-Only mode)"
+              }
+              className={`rounded-lg border p-1.5 ${
+                disableKbWhenConnected
+                  ? "border-amber-400/55 bg-amber-500/20 text-amber-200"
+                  : "border-white/10 bg-white/5 text-zinc-400"
+              }`}
+            >
+              {disableKbWhenConnected ? <KeyboardOff size={13} /> : <Keyboard size={13} />}
+            </button>
+            <button
+              type="button"
               onClick={toggleWakeLock}
               title="Keep Screen Awake"
               className={`rounded-lg border p-1.5 ${
@@ -1009,9 +1046,32 @@ export default function MobileApp() {
           </div>
         </div>
 
-        {/* Row 2 (Mobile) / Center-Right Pages + OBS + Audio Mixer (never overlaps!) */}
+        {/* Row 2 (Mobile) / Center-Right Deck Power + Pages + OBS + Audio Mixer (never overlaps!) */}
         <div className="flex min-w-0 items-center justify-between gap-2 sm:flex-initial sm:justify-end">
           <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto sm:flex-initial">
+            {/* Master Deck ON/OFF Power Toggle */}
+            <button
+              type="button"
+              onClick={toggleMasterDeckActive}
+              title={
+                snapshot.deck_active
+                  ? isIdLang
+                    ? "NumDeck AKTIF — ketuk untuk matikan (OFF)"
+                    : "NumDeck ACTIVE — tap to turn OFF"
+                  : isIdLang
+                  ? "NumDeck MATI (OFF) — ketuk untuk menyalakan"
+                  : "NumDeck OFF — tap to turn ON"
+              }
+              className={`flex shrink-0 items-center gap-1 rounded-lg border px-2 py-1 font-mono text-[10px] font-bold transition-colors ${
+                snapshot.deck_active
+                  ? "border-emerald-500/50 bg-emerald-500/15 text-emerald-300"
+                  : "border-zinc-500/40 bg-zinc-500/15 text-zinc-400"
+              }`}
+            >
+              <Power size={11} />
+              <span>{snapshot.deck_active ? "ON" : "OFF"}</span>
+            </button>
+
             {/* Page Tabs or Folder Back */}
             {inFolder ? (
               <button
@@ -1080,6 +1140,23 @@ export default function MobileApp() {
             <div className="hidden shrink-0 items-center gap-1 sm:flex">
               <button
                 type="button"
+                onClick={toggleDisableKeyboard}
+                title={
+                  disableKbWhenConnected
+                    ? "Mobile-Only ON (PC keyboard paused) — tap to re-enable PC keyboard"
+                    : "PC keyboard active — tap to pause PC keyboard (Mobile-Only mode)"
+                }
+                className={`flex items-center gap-1 rounded-lg border px-2 py-1.5 text-[10px] font-semibold ${
+                  disableKbWhenConnected
+                    ? "border-amber-400/55 bg-amber-500/20 text-amber-200"
+                    : "border-white/10 bg-white/5 text-zinc-400"
+                }`}
+              >
+                {disableKbWhenConnected ? <KeyboardOff size={13} /> : <Keyboard size={13} />}
+                <span>{disableKbWhenConnected ? "KB OFF" : "KB ON"}</span>
+              </button>
+              <button
+                type="button"
                 onClick={toggleWakeLock}
                 title="Keep Screen Awake"
                 className={`rounded-lg border p-1.5 ${
@@ -1129,6 +1206,22 @@ export default function MobileApp() {
               : "Connecting to NumDeck PC..."}
           </span>
         </div>
+      )}
+
+      {/* Deck OFF Tap-to-Enable Banner (works in all modes including Always On / Custom Hotkey) */}
+      {connState === "connected" && !snapshot.deck_active && (
+        <button
+          type="button"
+          onClick={toggleMasterDeckActive}
+          className="flex shrink-0 items-center justify-center gap-2 border-b border-zinc-500/25 bg-zinc-800/70 px-3 py-1.5 text-[11px] font-semibold text-zinc-200 transition-colors hover:bg-emerald-500/20"
+        >
+          <Power size={12} className="text-zinc-400" />
+          <span>
+            {isIdLang
+              ? "NumDeck sedang OFF — Ketuk di sini untuk menyalakan"
+              : "NumDeck is OFF — Tap here to turn ON"}
+          </span>
+        </button>
       )}
 
       {/* Expandable Touch Audio & Per-App Volume Mixer Drawer */}

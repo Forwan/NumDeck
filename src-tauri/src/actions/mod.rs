@@ -4,6 +4,7 @@ pub mod input;
 pub mod launcher;
 pub mod obs;
 pub mod soundboard;
+pub mod voice_bridge;
 
 use crate::companion::MobileServerController;
 use crate::config::schema::*;

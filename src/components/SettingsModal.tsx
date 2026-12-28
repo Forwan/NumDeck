@@ -4,13 +4,11 @@ import {
   Check,
   Crosshair,
   Download,
-  ExternalLink,
   Eye,
   EyeOff,
   FileDown,
   FileUp,
   Globe,
-  Headphones,
   Heart,
   Info,
   Keyboard,
@@ -24,11 +22,9 @@ import {
   Settings,
   Smartphone,
   Sparkles,
-  Square,
   Sun,
   Upload,
   Usb,
-  Volume2,
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
@@ -41,7 +37,6 @@ import { tauriApi } from "../lib/tauriApi";
 import { useDeckStore } from "../store/useDeckStore";
 import type {
   AppSettings,
-  AudioOutputDeviceInfo,
   ConnectedKeyboard,
   HudMode,
   KeyboardSettings,
@@ -53,6 +48,7 @@ import type {
 import { HotkeyRecorder } from "./HotkeyRecorder";
 import { MobileRemoteTab } from "./MobileRemoteTab";
 import { ObsIcon } from "./ObsIcon";
+import { SoundboardVoiceTab } from "./SoundboardVoiceTab";
 import { TemplateGalleryView } from "./TemplateGalleryView";
 
 export type SettingsTabId =
@@ -78,9 +74,6 @@ export function SettingsModal({ initialTab = "keyboard", onClose }: SettingsModa
   const [tab, setTab] = useState<SettingsTabId>(initialTab);
   const [obsStatus, setObsStatus] = useState<string | null>(null);
   const [testingObs, setTestingObs] = useState(false);
-  const [audioDevices, setAudioDevices] = useState<AudioOutputDeviceInfo[]>([]);
-  const [loadingAudioDevices, setLoadingAudioDevices] = useState(false);
-  const [testingSoundboard, setTestingSoundboard] = useState(false);
   const [exportProfileId, setExportProfileId] = useState<string>(
     snapshot?.active_profile_id ?? snapshot?.config.default_profile_id ?? ""
   );
@@ -101,21 +94,8 @@ export function SettingsModal({ initialTab = "keyboard", onClose }: SettingsModa
     }
   }, []);
 
-  const refreshAudioDevices = useCallback(async () => {
-    setLoadingAudioDevices(true);
-    try {
-      const list = await tauriApi.listSoundboardDevices();
-      setAudioDevices(list);
-    } catch {
-      setAudioDevices([]);
-    } finally {
-      setLoadingAudioDevices(false);
-    }
-  }, []);
-
   useEffect(() => {
     refreshKeyboards();
-    refreshAudioDevices();
     let active = true;
     let unlisten: (() => void) | undefined;
     tauriApi
@@ -130,7 +110,7 @@ export function SettingsModal({ initialTab = "keyboard", onClose }: SettingsModa
       active = false;
       unlisten?.();
     };
-  }, [refreshKeyboards, refreshAudioDevices]);
+  }, [refreshKeyboards]);
 
   useEffect(() => {
     if (!detectingKeyboard) {
@@ -223,6 +203,10 @@ export function SettingsModal({ initialTab = "keyboard", onClose }: SettingsModa
     monitor_enabled: true,
     monitor_device: null,
     monitor_volume: 0.85,
+    voice_bridge_enabled: false,
+    voice_bridge_mic_device: null,
+    voice_bridge_mic_gain: 1.0,
+    voice_bridge_auto_default_mic: true,
   };
   const sbSettings: SoundboardSettings = {
     ...defaultSoundboard,
@@ -244,6 +228,7 @@ export function SettingsModal({ initialTab = "keyboard", onClose }: SettingsModa
     port: 8765,
     token: "",
     preferred_ip: null,
+    disable_keyboard_when_connected: false,
   };
   const mobileSettings: MobileSettings = {
     ...defaultMobile,
@@ -258,23 +243,6 @@ export function SettingsModal({ initialTab = "keyboard", onClose }: SettingsModa
         ...patch,
       };
     });
-  };
-
-  const handleTestSoundboard = async () => {
-    setTestingSoundboard(true);
-    try {
-      const routed = await tauriApi.testSoundboardRouting();
-      pushToast(
-        "success",
-        lang === "en"
-          ? `Test chime sent to: ${routed}`
-          : `Suara tes dikirim ke: ${routed}`
-      );
-    } catch (err) {
-      pushToast("error", String(err));
-    } finally {
-      setTestingSoundboard(false);
-    }
   };
 
   const handleTestObs = async () => {
@@ -1182,252 +1150,14 @@ export function SettingsModal({ initialTab = "keyboard", onClose }: SettingsModa
               </>
             )}
 
-            {tab === "soundboard" && (() => {
-              const virtualDevices = audioDevices.filter((d) => d.is_virtual);
-              const defaultDev = audioDevices.find((d) => d.is_default);
-              return (
-                <>
-                  {/* Header banner */}
-                  <div className="flex items-start gap-3 rounded-xl border border-pink-500/30 bg-pink-500/[0.06] p-3">
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-pink-500/35 bg-[#141722] text-pink-400">
-                      <Music size={18} />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-semibold text-zinc-100">
-                          {lang === "en"
-                            ? "Soundboard Routing (Discord / Game Voice Chat)"
-                            : "Routing Soundboard ke Discord / Game Voice Chat"}
-                        </span>
-                        {virtualDevices.length > 0 && (
-                          <span className="rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
-                            {virtualDevices.length}{" "}
-                            {lang === "en" ? "Virtual Cable Found" : "Virtual Cable Terdeteksi"}
-                          </span>
-                        )}
-                      </div>
-                      <p className="mt-0.5 text-[11px] text-zinc-400">
-                        {lang === "en"
-                          ? "Send Soundboard SFX directly to a Virtual Audio Cable (VB-Cable / VoiceMeeter / Sonar) so friends in Discord & games hear your clips — while Local Monitor lets you hear them in your own headphones simultaneously."
-                          : "Arahkan efek suara Soundboard ke Virtual Audio Cable (VB-Cable / VoiceMeeter / Sonar) agar teman di Discord & game ikut mendengar — sambil Local Monitor memutar suaranya di headset kamu secara bersamaan."}
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Primary Output Device Picker */}
-                  <div className="space-y-2 rounded-xl border border-white/10 bg-[#0b0d14] p-3.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <label className="flex items-center gap-1.5 text-[11px] font-semibold uppercase text-zinc-300">
-                        <Volume2 size={13} className="text-pink-400" />
-                        <span>
-                          {lang === "en"
-                            ? "Primary Soundboard Output (Voice Chat / Main)"
-                            : "Output Utama Soundboard (Discord / Virtual Mic)"}
-                        </span>
-                      </label>
-                      <button
-                        type="button"
-                        onClick={refreshAudioDevices}
-                        disabled={loadingAudioDevices}
-                        className="flex items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2 py-1 text-[10px] text-zinc-300 hover:bg-white/10"
-                      >
-                        <RefreshCw size={11} className={loadingAudioDevices ? "animate-spin" : ""} />
-                        {lang === "en" ? "Refresh" : "Segarkan"}
-                      </button>
-                    </div>
-
-                    <select
-                      value={sbSettings.output_device ?? ""}
-                      onChange={(e) =>
-                        updateSoundboard({
-                          output_device: e.target.value ? e.target.value : null,
-                        })
-                      }
-                      className="w-full rounded-lg border border-white/10 bg-[#141824] px-3 py-2 text-xs text-white outline-none focus:border-pink-500/60"
-                    >
-                      <option value="">
-                        {lang === "en"
-                          ? `Windows Default Output${defaultDev ? ` (${defaultDev.name})` : ""}`
-                          : `Output Default Windows${defaultDev ? ` (${defaultDev.name})` : ""}`}
-                      </option>
-                      {audioDevices.map((dev) => (
-                        <option key={dev.name} value={dev.name}>
-                          {dev.is_virtual ? "★ [Virtual Mic] " : ""}
-                          {dev.name}
-                          {dev.is_default ? " (Default)" : ""}
-                        </option>
-                      ))}
-                    </select>
-
-                    {virtualDevices.length > 0 && (
-                      <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                        <span className="text-[10px] text-zinc-500">
-                          {lang === "en" ? "Quick pick:" : "Pilih cepat:"}
-                        </span>
-                        {virtualDevices.map((vd) => (
-                          <button
-                            key={vd.name}
-                            type="button"
-                            onClick={() => updateSoundboard({ output_device: vd.name })}
-                            className={`rounded-md border px-2 py-0.5 text-[10px] font-medium transition-colors ${
-                              sbSettings.output_device === vd.name
-                                ? "border-pink-400/60 bg-pink-500/20 text-pink-200"
-                                : "border-white/10 bg-white/5 text-zinc-300 hover:bg-white/10"
-                            }`}
-                          >
-                            {vd.name}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Local Monitor (Dual-Output to Headphones) */}
-                  <div className="space-y-3 rounded-xl border border-white/10 bg-[#0b0d14] p-3.5">
-                    <label className="flex cursor-pointer items-center justify-between gap-3">
-                      <div className="flex items-start gap-2">
-                        <Headphones size={15} className="mt-0.5 shrink-0 text-sky-400" />
-                        <div>
-                          <div className="font-semibold text-zinc-100">
-                            {lang === "en"
-                              ? "Local Monitor (Hear SFX in Your Headphones)"
-                              : "Local Monitor (Ikut Dengar di Headset Sendiri)"}
-                          </div>
-                          <div className="text-[11px] text-zinc-400">
-                            {lang === "en"
-                              ? "Plays a synchronized copy to your headphones when Primary Output is routed to a Virtual Cable. Auto-skips if both are the same device (zero echo)."
-                              : "Memutar salinan suara ke headset kamu saat Output Utama diarahkan ke Virtual Cable. Otomatis dilewati jika perangkatnya sama (bebas gema)."}
-                          </div>
-                        </div>
-                      </div>
-                      <input
-                        type="checkbox"
-                        checked={sbSettings.monitor_enabled}
-                        onChange={(e) => updateSoundboard({ monitor_enabled: e.target.checked })}
-                        className="h-4 w-4 shrink-0 accent-sky-500"
-                      />
-                    </label>
-
-                    {sbSettings.monitor_enabled && (
-                      <div className="space-y-2.5 border-t border-white/10 pt-2.5">
-                        <div>
-                          <label className="mb-1 block text-[10px] font-semibold uppercase text-zinc-400">
-                            {lang === "en" ? "Monitor Headphones / Speaker" : "Perangkat Monitor (Headset / Speaker)"}
-                          </label>
-                          <select
-                            value={sbSettings.monitor_device ?? ""}
-                            onChange={(e) =>
-                              updateSoundboard({
-                                monitor_device: e.target.value ? e.target.value : null,
-                              })
-                            }
-                            className="w-full rounded-lg border border-white/10 bg-[#141824] px-3 py-1.5 text-xs text-white outline-none focus:border-sky-500/60"
-                          >
-                            <option value="">
-                              {lang === "en"
-                                ? `Windows Default Output${defaultDev ? ` (${defaultDev.name})` : ""}`
-                                : `Output Default Windows${defaultDev ? ` (${defaultDev.name})` : ""}`}
-                            </option>
-                            {audioDevices.map((dev) => (
-                              <option key={dev.name} value={dev.name}>
-                                {dev.name}
-                                {dev.is_default ? " (Default)" : ""}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-
-                        <div>
-                          <div className="mb-1 flex justify-between text-[11px] text-zinc-300">
-                            <span>
-                              {lang === "en" ? "Local Monitor Volume" : "Volume Monitor Headset"}
-                            </span>
-                            <span className="font-mono text-sky-300">
-                              {Math.round(sbSettings.monitor_volume * 100)}%
-                            </span>
-                          </div>
-                          <input
-                            type="range"
-                            min={0.1}
-                            max={1.5}
-                            step={0.05}
-                            value={sbSettings.monitor_volume}
-                            onChange={(e) =>
-                              updateSoundboard({ monitor_volume: Number(e.target.value) })
-                            }
-                            className="w-full accent-sky-500"
-                          />
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Test & Stop Buttons */}
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={handleTestSoundboard}
-                      disabled={testingSoundboard}
-                      className="flex items-center gap-1.5 rounded-xl bg-pink-500/20 px-4 py-2 text-xs font-semibold text-pink-200 ring-1 ring-pink-500/40 hover:bg-pink-500/30 disabled:opacity-50"
-                    >
-                      <Volume2 size={13} />
-                      <span>
-                        {lang === "en" ? "Play Test Chime" : "Tes Suara Routing"}
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => tauriApi.stopAllSounds().catch(() => {})}
-                      className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-medium text-zinc-200 hover:bg-white/10"
-                    >
-                      <Square size={12} className="text-rose-400" />
-                      <span>{lang === "en" ? "Stop All SFX" : "Stop Semua SFX"}</span>
-                    </button>
-                  </div>
-
-                  {/* Setup Guide for Discord / Game Voice Chat */}
-                  <div className="rounded-xl border border-sky-500/25 bg-sky-500/[0.05] p-3 text-[11px] text-zinc-300">
-                    <div className="flex items-center justify-between gap-2 font-semibold text-sky-200">
-                      <span className="flex items-center gap-1.5">
-                        <Info size={13} />
-                        {lang === "en"
-                          ? "Quick Setup for Discord / Game Voice Chat"
-                          : "Panduan Cepat agar Terdengar di Discord / Game"}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          tauriApi
-                            .testAction({ type: "open_url", url: "https://vb-audio.com/Cable/" })
-                            .catch(() => {})
-                        }
-                        className="flex items-center gap-1 rounded-md border border-sky-500/35 bg-sky-500/15 px-2 py-0.5 text-[10px] font-semibold text-sky-200 hover:bg-sky-500/25"
-                      >
-                        <span>VB-Cable (Free)</span>
-                        <ExternalLink size={10} />
-                      </button>
-                    </div>
-                    <ol className="mt-1.5 list-decimal space-y-1 pl-4 text-zinc-400">
-                      <li>
-                        {lang === "en"
-                          ? "Install VB-Cable (free) or VoiceMeeter so Windows has a Virtual Audio Cable."
-                          : "Install VB-Cable (gratis) atau VoiceMeeter agar Windows punya Virtual Audio Cable."}
-                      </li>
-                      <li>
-                        {lang === "en"
-                          ? "Set Primary Soundboard Output above to CABLE Input (VB-Audio Virtual Cable) and keep Local Monitor ON."
-                          : "Pilih Output Utama di atas ke CABLE Input (VB-Audio Virtual Cable) dan biarkan Local Monitor AKTIF."}
-                      </li>
-                      <li>
-                        {lang === "en"
-                          ? "Route your real mic + CABLE Output in VoiceMeeter / OBS / Discord Input Device so voice + SFX mix seamlessly."
-                          : "Gabungkan mic asli + CABLE Output via VoiceMeeter / OBS, atau pilih CABLE Output sebagai Input di Discord / Game."}
-                      </li>
-                    </ol>
-                  </div>
-                </>
-              );
-            })()}
+            {tab === "soundboard" && (
+              <SoundboardVoiceTab
+                settings={sbSettings}
+                lang={lang}
+                onUpdate={updateSoundboard}
+                onToast={pushToast}
+              />
+            )}
 
             {tab === "mobile" && (
               <MobileRemoteTab

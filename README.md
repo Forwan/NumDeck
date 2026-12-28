@@ -14,9 +14,9 @@
 
 <br />
 
-[![Download Installer (.exe)](https://img.shields.io/badge/Download%20Installer%20(.exe)-3.39%20MB%20(Recommended)-10b981?style=for-the-badge&logo=windows&logoColor=white)](./installer/NumDeck_0.1.0_x64-setup.exe)
-[![Download MSI](https://img.shields.io/badge/MSI%20Installer-5.09%20MB-0284c7?style=for-the-badge)](./installer/NumDeck_0.1.0_x64_en-US.msi)
-[![Download Portable](https://img.shields.io/badge/Portable%20(.exe)-12.32%20MB-6366f1?style=for-the-badge)](./installer/NumDeck_0.1.0_x64-portable.exe)
+[![Download Installer (.exe)](https://img.shields.io/badge/Download%20Installer%20(.exe)-3.46%20MB%20(Recommended)-10b981?style=for-the-badge&logo=windows&logoColor=white)](./installer/NumDeck_0.1.0_x64-setup.exe)
+[![Download MSI](https://img.shields.io/badge/MSI%20Installer-5.20%20MB-0284c7?style=for-the-badge)](./installer/NumDeck_0.1.0_x64_en-US.msi)
+[![Download Portable](https://img.shields.io/badge/Portable%20(.exe)-12.68%20MB-6366f1?style=for-the-badge)](./installer/NumDeck_0.1.0_x64-portable.exe)
 
 [Open `installer/` Folder](./installer/) · [Mobile Remote (Wi-Fi / USB)](#1-mobile-remote-android--iphone--wi-fi--lan--usb-tethering) · [OBS & Soundboard](#2-full-obs-studio-suite-29-commands--real-time-live-status) · [UI Preview](#ui-preview--feature-tour) · [Button Guide](#complete-ui--button-guide) · [Performance](#performance-benchmarks-task-manager) · [Support](#support-the-project)
 
@@ -73,6 +73,8 @@ Turn any **Android phone, iPhone, or tablet** into a responsive **Touch Stream D
 - **Two Connection Modes:** Connect over local **Wi-Fi / LAN** OR directly via a **USB Data Cable (USB Tethering)** — auto-detects Android RNDIS/NCM and iPhone *Apple Mobile Device Ethernet* adapters (works even with **Mobile Data turned OFF**, using **0 cellular data**!).
 - **Adaptive Touch Layouts:** **4×5 Numpad Portrait** on phones and **6×3 Stream Deck XL Landscape** on sideways phones & tablets — complete with haptic feedback, hold-to-repeat volume buttons, Wake Lock (screen stays awake), Fullscreen mode, Dark / Liquid Glass themes, and a built-in **Audio Mixer Drawer**.
 - **Real-Time Sync & Live Indicators:** Desktop TopBar (`● Mobile · 1`), Deck Chassis, Overlay HUD (`📱 1`), System Tray, and Toast notifications show live connected phone counts. Protected by a local 8-character **Pairing PIN** with **0% cloud dependency** and **0% CPU when disabled**.
+- **Mobile-Only Mode (`KB ON` / `KB OFF` — Pause Keyboard While Connected):** Dedicated 1-click button right in the **Desktop TopBar** (appears next to `● Mobile · 1` when a phone connects), **Phone Header (`KB ON / KB OFF`)**, **Settings → Mobile Remote**, or **System Tray** — disables physical PC keyboard shortcuts while a phone is connected so accidental Numpad presses never trigger actions, and automatically resumes your keyboard when the phone disconnects.
+- **Unified Master ON/OFF Control:** Turning NumDeck **OFF** (`⏻ OFF` from Desktop, Overlay HUD, System Tray, or Phone header / `NUM` key) cleanly pauses actions across **Keyboard, Overlay HUD, and Mobile** (dimming inactive tiles so nothing fires accidentally), distinct from `KB OFF` which only pauses the physical PC keyboard.
 
 <div align="center">
 <table>
@@ -96,8 +98,8 @@ Turn any **Android phone, iPhone, or tablet** into a responsive **Touch Stream D
 <table>
   <tr>
     <td align="center">
-      <b>Wi-Fi / LAN Mode (Instant QR Pairing)</b><br /><br />
-      <img src="docs/images/settings-mobile-wifi.png" alt="Settings — Mobile Remote Wi-Fi QR Code" width="100%" />
+      <b>Wi-Fi / LAN Mode (QR Pairing &amp; Mobile-Only Toggle)</b><br /><br />
+      <img src="docs/images/settings-mobile-wifi.png" alt="Settings — Mobile Remote Wi-Fi QR Code and Mobile-Only Keyboard Pause" width="100%" />
     </td>
     <td align="center">
       <b>USB Cable (Tethering) Mode (Android &amp; iPhone)</b><br /><br />
@@ -130,12 +132,22 @@ Native **OBS WebSocket v5** integration with official OBS icons, **1-click `Sync
 
 ---
 
-### 3. Soundboard Virtual Mic Routing & Local Monitor
+### 3. Auto Voice Bridge (Real Mic + Soundboard → Discord & Games) & Local Monitor
 
-Play local `.mp3`, `.wav`, `.ogg`, or `.flac` sound clips directly into a **Virtual Audio Cable** (**VB-Cable**, **Voicemeeter**, **SteelSeries Sonar**) so friends in **Discord, Zoom, or in-game voice chat** hear your sound effects cleanly — while **synchronized Local Monitor** plays the same clip in your headphones simultaneously (auto-deduplicated to prevent echo, with per-key output override and a built-in **Test Chime**).
+Automatically mix your **Real Microphone + Soundboard SFX** (`.mp3`, `.wav`, `.ogg`, `.flac`) into **Discord, Zoom, and in-game voice chat** with **zero VoiceMeeter setup**:
+
+- **1-Click VB-Cable Auto-Installer:** If Windows doesn't have a Virtual Audio Cable yet, click **Auto-Install Virtual Mic (VB-Cable)** right inside NumDeck (automatically downloads the official signed driver from `vb-audio.com`, installs it, and preserves your existing speakers!).
+- **Built-in Low-Latency Rust Mic + SFX Bridge:** Mixes your real voice + soundboard clips simultaneously with live **Mic Gain (`40%–200%`)** and a live **Mic Signal Meter**, while **Local Monitor** plays *only* SFX to your headphones (zero voice echo!).
+- **Auto-Switch & Crash-Safe Auto-Restore:** Optionally sets the Virtual Mic as Windows Default Mic automatically while ON (so Discord `"Default"` and all Games work immediately) — and **automatically restores your real microphone** when turned OFF or exiting NumDeck!
+
+| App | Microphone / Input Setting | Speaker / Output Setting | Extra Tip |
+|---|---|---|---|
+| **Discord** | `Windows Default` *(auto)* or `CABLE Output (VB-Audio Virtual Cable)` | Your normal Headset / Speaker *(never pick VB-Cable)* | Set **Noise Suppression (Krisp)** to `Standard` or `None` if music/SFX clips get cut off |
+| **Games (Valorant, CS2, FiveM, Roblox, etc.)** | `Default System Device` *(auto)* or `CABLE Output (VB-Audio Virtual Cable)` | Your normal Headset / Speaker | Keep Voice Bridge **ON** before joining voice chat |
+| **OBS Studio / Zoom / Meet** | `Default` or `CABLE Output (VB-Audio Virtual Cable)` | Your normal Headset / Speaker | Both your voice + soundboard enter on one clean Mic channel |
 
 <div align="center">
-  <img src="docs/images/settings-soundboard.png" alt="Settings — Soundboard Virtual Mic Routing and Local Monitor" width="100%" />
+  <img src="docs/images/settings-soundboard.png" alt="Settings — Auto Voice Bridge, 1-Click VB-Cable Setup, and Local Monitor" width="100%" />
 </div>
 
 ---
@@ -214,7 +226,7 @@ Understand every control and button at a glance before installing:
 
 | Control | Function |
 |---|---|
-| **`DECK ACTIVE` / `TYPING MODE`** | Master ON/OFF toggle for Numpad interception (also toggled by `NumLock` or your custom hotkey). |
+| **`DECK ACTIVE` / `TYPING MODE`** | Master ON/OFF switch for NumDeck across **Keyboard, Overlay HUD, and Mobile** (also toggled by `NumLock` or your custom hotkey). When OFF, action tiles on Overlay & Mobile dim and are locked so nothing triggers accidentally. |
 | **Live OBS Status Pill (`LIVE` / `REC`)** | Appears automatically while OBS is streaming or recording, displaying pulsing live elapsed timers. |
 | **Profile Dropdown** | Switch between saved layouts (e.g. `Default`, `Coding`, `Streaming`). |
 | **Auto-Switch (`Sparkles` / `Pin`)** | Toggle automatic profile switching when linked `.exe` apps gain focus vs manual profile lock. |
@@ -226,6 +238,7 @@ Understand every control and button at a glance before installing:
 | **HUD Click-Through Lock (`Lock` / `LockOpen`)** | Enable/disable mouse click-through so clicks pass straight through the Overlay into apps/games underneath. |
 | **Show / Hide Overlay (`Eye` / `EyeOff`)** | 1-click instant Show (`Pinned`) or Hide (`Off`, freeing Overlay RAM). |
 | **`● Mobile · N` Pill** | Shows live Mobile Remote status & connected phone count; click to jump directly to **Settings → Mobile Remote**. |
+| **`KB ON` / `KB OFF` Button** *(while connected)* | Dedicated 1-click Mobile-Only button that appears in the TopBar whenever a phone is connected to pause/resume physical PC keyboard shortcuts instantly. |
 | **`EN` / `ID` (`Globe`)** | 1-click switch between **English (Default)** and **Bahasa Indonesia** (syncs Studio, Overlay, and System Tray). |
 | **Theme (`Sun` / `Moon`)** | 1-click toggle between **Dark Mode** and **Liquid Glass Light Mode**. |
 | **Settings (`Gear`)** | Open Keyboard Picker, Overlay HUD, OBS WebSocket, **Soundboard & Voice**, **Mobile Remote (Wi-Fi / USB Tethering)**, **Template Gallery**, and General & Backup settings. |
@@ -244,8 +257,8 @@ Understand every control and button at a glance before installing:
 
 | Control | Function |
 |---|---|
-| **Status Dot (Green / Gray)** | Click to toggle Deck Mode ON/OFF right from the Overlay. |
-| **Profile / Page Drag Bar + `📱 N`** | Drag to reposition anywhere (multi-monitor supported); displays live connected mobile badge `📱 N` & OBS timers; **hold `Ctrl + Mouse Wheel`** to adjust opacity live. |
+| **Status Dot (Green / Amber / Gray) + `OFF` Pill** | Click to toggle master Deck Mode ON/OFF right from the Overlay. Green = Active, Amber = Active in Mobile-Only (`KB OFF`), Gray + `OFF` pill = Deck OFF (action tiles dimmed & blocked). |
+| **Profile / Page Drag Bar + `📱 N`** | Drag to reposition anywhere (multi-monitor supported); displays live connected mobile badge (`📱 N` / `📱 N · KB OFF`) & OBS timers; **hold `Ctrl + Mouse Wheel`** to adjust opacity live. |
 | **`Pin` / `PinOff`** | Toggle **Always on Top** ON or OFF (allows Overlay to sit behind active applications). |
 | **`Droplet` (Opacity)** | Open inline **Custom Opacity slider (`10%–100%`)** + `25 / 50 / 75 / 100%` quick presets. |
 | **`Lock` → `LOCK / UNLOCK`** | Lock Click-Through mode; hover over the top-right `LOCK` badge anytime to reveal `UNLOCK` and click once to unlock directly on the Overlay! |
@@ -258,8 +271,10 @@ Understand every control and button at a glance before installing:
 | Control | Function |
 |---|---|
 | **Connection Dot (Green / Amber)** | Live WebSocket connection status to your Windows PC (auto-reconnects if signal drops). |
+| **Master Power (`⏻ ON` / `⏻ OFF`) & OFF Banner** | Toggle NumDeck ON/OFF across all devices directly from your phone (works in every mode, including `Always On` / `Custom Hotkey`). When OFF, tiles dim & lock with a 1-tap banner to turn back ON. |
 | **Profile & Page Selector (`1`, `2`, …)** | Switch PC profiles or pages directly from your phone — synced live with Desktop & Overlay HUD. |
 | **Audio Mixer Drawer (`Sliders % ▾`)** | Opens touch sliders for Windows Master Volume, Mic Mute, and every active audio app (Spotify, Discord, Chrome, Games). |
+| **Keyboard Lock (`KB ON` / `KB OFF`)** | Toggle **Mobile-Only Mode** directly from your phone — pauses physical PC keyboard shortcuts while connected to prevent accidental Numpad presses. |
 | **Wake Lock (`Zap`)** | Keeps your phone screen awake while standing on your desk as a dedicated touch deck. |
 | **Theme (`Sun` / `Moon`)** | Switch Mobile Deck between **Dark OLED** and **Liquid Glass Light Mode** independently. |
 | **Fullscreen (`Maximize`)** | Enters edge-to-edge fullscreen touch mode (or use *Add to Home Screen* for a native app experience). |
@@ -323,16 +338,16 @@ Measured directly on **Windows 11 (12 logical CPUs)** across the **entire NumDec
 - **Eco System Tray Mode:** Closing the Studio window to System Tray tears down the WebView2 UI completely (releasing >95% of RAM) while the pure-Rust daemon + keyboard hook continues running at **~5–10 MB RAM and 0.00% CPU**. Clicking the Tray icon recreates Studio cleanly on demand.
 - **Lazy Overlay HUD & Zero-Idle Background Services:** The Overlay WebView2 renderer is destroyed when `Off`; OBS live polling and the Mobile Remote server consume **0% CPU** when turned off or idle in Tray.
 - **Adaptive Polling & Event-Driven Watchers:** Windows WASAPI audio polling automatically pauses while hidden in Tray (unless a Mobile client is actively connected), and the Click-Through hover watcher blocks with `0 wakeups/sec` whenever unlocked.
-- **Compact Installers:** LTO-optimized, stripped Rust release build (`3.39 MB` NSIS installer / `5.09 MB` MSI).
+- **Compact Installers:** LTO-optimized, stripped Rust release build (`3.46 MB` NSIS installer / `5.20 MB` MSI).
 
 ---
 
 ## Installation
 
 1. Open the **[`installer/`](./installer/)** folder and download one of the ready-to-use Windows builds:
-   - **[`NumDeck_0.1.0_x64-setup.exe`](./installer/NumDeck_0.1.0_x64-setup.exe)** *(3.39 MB — Recommended: fast per-user Windows Setup Wizard, no Admin UAC required)*
-   - **[`NumDeck_0.1.0_x64_en-US.msi`](./installer/NumDeck_0.1.0_x64_en-US.msi)** *(5.09 MB — Standard Windows MSI package)*
-   - **[`NumDeck_0.1.0_x64-portable.exe`](./installer/NumDeck_0.1.0_x64-portable.exe)** *(12.32 MB — Standalone portable executable, no installation required)*
+   - **[`NumDeck_0.1.0_x64-setup.exe`](./installer/NumDeck_0.1.0_x64-setup.exe)** *(3.46 MB — Recommended: fast per-user Windows Setup Wizard, no Admin UAC required)*
+   - **[`NumDeck_0.1.0_x64_en-US.msi`](./installer/NumDeck_0.1.0_x64_en-US.msi)** *(5.20 MB — Standard Windows MSI package)*
+   - **[`NumDeck_0.1.0_x64-portable.exe`](./installer/NumDeck_0.1.0_x64-portable.exe)** *(12.68 MB — Standalone portable executable, no installation required)*
    - *(Optional)* Verify file integrity with **[`SHA256SUMS.txt`](./installer/SHA256SUMS.txt)**.
 2. Click **Download raw file** on GitHub, run the installer (or portable `.exe`), and launch **NumDeck Wann**.
 3. User settings & icons are stored locally in:
@@ -357,7 +372,7 @@ pnpm install
 # Run in development mode
 pnpm tauri dev
 
-# Typecheck & run automated Rust tests (33 tests)
+# Typecheck & run automated Rust tests (39 tests)
 pnpm typecheck
 cargo test --manifest-path src-tauri/Cargo.toml -- --test-threads=1
 
