@@ -560,6 +560,8 @@ pub struct HudSettings {
     pub always_on_top: bool,
     #[serde(default)]
     pub minimized: bool,
+    #[serde(default = "default_true")]
+    pub show_now_playing: bool,
     #[serde(default = "default_hud_scale")]
     pub scale: f32,
     #[serde(default)]
@@ -579,6 +581,7 @@ impl Default for HudSettings {
             click_through: false,
             always_on_top: true,
             minimized: false,
+            show_now_playing: true,
             scale: 1.0,
             width: None,
             height: None,

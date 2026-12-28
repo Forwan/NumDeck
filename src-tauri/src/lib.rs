@@ -71,6 +71,7 @@ pub fn run() {
             commands::exit_folder,
             commands::test_action,
             commands::trigger_key,
+            commands::media_transport,
             commands::get_audio_status,
             commands::list_audio_sessions,
             commands::set_selected_audio_app,
@@ -185,8 +186,13 @@ pub fn run() {
                         continue;
                     }
 
-                    if let Ok((status, sessions)) =
-                        tokio::task::spawn_blocking(actions::audio::query_full_audio_snapshot).await
+                    if let Ok((status, sessions, now_playing)) =
+                        tokio::task::spawn_blocking(|| {
+                            let (status, sessions) = actions::audio::query_full_audio_snapshot();
+                            let now_playing = actions::media_session::query_now_playing();
+                            (status, sessions, now_playing)
+                        })
+                        .await
                     {
                         let changed = if let Ok(mut rt) = state_audio.runtime.write() {
                             let next_selected = rt.selected_audio_app.clone().filter(|sel| {
@@ -198,13 +204,15 @@ pub fn run() {
                                 || rt.speaker_muted != status.speaker_muted
                                 || rt.speaker_volume != status.speaker_volume
                                 || rt.selected_audio_app != next_selected
-                                || rt.audio_sessions != sessions;
+                                || rt.audio_sessions != sessions
+                                || rt.now_playing != now_playing;
                             if diff {
                                 rt.mic_muted = status.mic_muted;
                                 rt.speaker_muted = status.speaker_muted;
                                 rt.speaker_volume = status.speaker_volume;
                                 rt.selected_audio_app = next_selected;
                                 rt.audio_sessions = sessions;
+                                rt.now_playing = now_playing;
                             }
                             diff
                         } else {

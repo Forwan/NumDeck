@@ -1,6 +1,6 @@
 import { open } from "@tauri-apps/plugin-dialog";
 import { ImagePlus, Search, X } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ICON_NAMES, ICON_REGISTRY, POPULAR_EMOJIS } from "../lib/icons";
 import { toLightSafeColor, useResolvedTheme } from "../lib/themeColors";
 import { tauriApi } from "../lib/tauriApi";
@@ -33,6 +33,14 @@ export function IconPickerModal({
   const [customEmoji, setCustomEmoji] = useState("");
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onClose]);
+
   const filteredIcons = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return ICON_NAMES;
@@ -58,9 +66,14 @@ export function IconPickerModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-      <div className="flex max-h-[82vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#121520] shadow-2xl">
-        <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
+    <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-2.5 backdrop-blur-sm sm:p-4"
+    >
+      <div className="flex max-h-[min(86dvh,640px)] w-full max-w-[min(94dvw,560px)] flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#121520] shadow-2xl">
+        <div className="flex shrink-0 items-center justify-between border-b border-white/10 px-4 py-3">
           <h3 className="text-sm font-semibold text-white">
             {lang === "en" ? "Choose Key Icon" : "Pilih Ikon Tombol"}
           </h3>
@@ -73,7 +86,7 @@ export function IconPickerModal({
           </button>
         </div>
 
-        <div className="flex items-center gap-1 border-b border-white/10 bg-[#0e1018] px-4 py-2 text-xs">
+        <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-white/10 bg-[#0e1018] px-4 py-2 text-xs">
           {(["lucide", "emoji", "image"] as const).map((key) => (
             <button
               key={key}
@@ -124,7 +137,7 @@ export function IconPickerModal({
                   className="w-full rounded-lg border border-white/10 bg-[#0b0d14] py-1.5 pl-9 pr-3 text-xs text-zinc-100 outline-none focus:border-sky-500/70"
                 />
               </div>
-              <div className="grid grid-cols-7 gap-2">
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(46px,1fr))] gap-2">
                 {filteredIcons.map((name) => {
                   const Icon = ICON_REGISTRY[name];
                   const active = current.kind === "lucide" && current.name === name;
@@ -173,7 +186,7 @@ export function IconPickerModal({
                   {lang === "en" ? "Use" : "Pakai"}
                 </button>
               </div>
-              <div className="grid grid-cols-8 gap-2">
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(44px,1fr))] gap-2">
                 {POPULAR_EMOJIS.map((em) => (
                   <button
                     key={em}

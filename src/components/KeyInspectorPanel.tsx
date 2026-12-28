@@ -1,5 +1,5 @@
 import { open } from "@tauri-apps/plugin-dialog";
-import { FolderOpen, Info, Keyboard, Palette, Play, RefreshCw, RotateCcw, Sparkles, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronUp, FolderOpen, Info, Keyboard, Palette, Play, RefreshCw, RotateCcw, Sparkles, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ACTION_CATALOG, COLOR_PRESETS } from "../lib/actionCatalog";
 import { t } from "../lib/i18n";
@@ -35,6 +35,7 @@ export function KeyInspectorPanel() {
   const [extractingIcon, setExtractingIcon] = useState(false);
   const [customArgsMode, setCustomArgsMode] = useState(false);
   const [recordingTrigger, setRecordingTrigger] = useState(false);
+  const [inspectorCollapsed, setInspectorCollapsed] = useState(false);
   const [soundDevices, setSoundDevices] = useState<AudioOutputDeviceInfo[]>([]);
   const [loadingSoundDevices, setLoadingSoundDevices] = useState(false);
 
@@ -169,7 +170,7 @@ export function KeyInspectorPanel() {
 
   if (!selectedKey) {
     return (
-      <section className="flex h-60 shrink-0 items-center justify-center border-t border-white/[0.07] bg-[#10131c] px-6 text-xs text-zinc-500">
+      <section className="flex h-[clamp(140px,22dvh,220px)] shrink-0 items-center justify-center border-t border-white/[0.07] bg-[#10131c] px-6 text-center text-xs text-zinc-500">
         {t(lang, "inspectorEmpty")}
       </section>
     );
@@ -193,8 +194,8 @@ export function KeyInspectorPanel() {
 
   if (isNumLockReserved || isAutoBack) {
     return (
-      <section className="flex h-60 shrink-0 flex-col items-center justify-center gap-2 border-t border-white/[0.07] bg-[#10131c] px-8 text-center">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/15 text-amber-300">
+      <section className="flex h-[clamp(150px,23dvh,230px)] shrink-0 flex-col items-center justify-center gap-2 overflow-y-auto border-t border-white/[0.07] bg-[#10131c] px-6 py-3 text-center">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-300">
           <Info size={20} />
         </div>
         <div className="text-sm font-semibold text-zinc-200">{keySpec.fullName}</div>
@@ -207,8 +208,8 @@ export function KeyInspectorPanel() {
 
   if (!binding) {
     return (
-      <section className="flex h-60 shrink-0 flex-col items-center justify-center gap-3 border-t border-white/[0.07] bg-[#10131c] px-6 text-center">
-        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-zinc-400">
+      <section className="flex h-[clamp(170px,26dvh,240px)] shrink-0 flex-col items-center justify-center gap-2.5 overflow-y-auto overscroll-contain border-t border-white/[0.07] bg-[#10131c] px-4 py-3 text-center sm:px-6">
+        <div className="flex flex-wrap items-center justify-center gap-2 text-xs font-semibold uppercase tracking-wider text-zinc-400">
           <span>
             {slotTrigger.isCustom
               ? `${lang === "en" ? "Key" : "Tombol"} ${slotTrigger.label}`
@@ -291,19 +292,39 @@ export function KeyInspectorPanel() {
   };
 
   return (
-    <section className="flex h-64 shrink-0 flex-col border-t border-white/[0.07] bg-[#10131c]">
+    <section
+      className={`flex shrink-0 flex-col border-t border-white/[0.07] bg-[#10131c] transition-[height] duration-150 ${
+        inspectorCollapsed ? "h-auto" : "h-[clamp(192px,30dvh,300px)]"
+      }`}
+    >
       {/* Inspector Header */}
-      <div className="flex items-center justify-between border-b border-white/[0.06] px-4 py-2">
-        <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] px-3.5 py-2 sm:px-4">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:gap-2">
+          <button
+            type="button"
+            onClick={() => setInspectorCollapsed((c) => !c)}
+            title={
+              inspectorCollapsed
+                ? lang === "en"
+                  ? "Expand Key Inspector"
+                  : "Buka Panel Inspektor"
+                : lang === "en"
+                ? "Collapse Key Inspector"
+                : "Perkecil Panel Inspektor"
+            }
+            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-white/10 bg-white/5 text-zinc-300 hover:bg-white/10 hover:text-white"
+          >
+            {inspectorCollapsed ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+          </button>
           <span className="rounded-md bg-sky-500/15 px-2 py-0.5 font-mono text-[11px] font-bold text-sky-300">
             {slotTrigger.isCustom
               ? `${lang === "en" ? "Key" : "Tombol"} ${slotTrigger.label}`
               : keySpec.fullName}
           </span>
-          <span className="text-xs font-medium text-zinc-400">
+          <span className="hidden text-xs font-medium text-zinc-400 sm:inline">
             {t(lang, "keyInspector")}
           </span>
-          <div className="ml-1 flex items-center gap-1">
+          <div className="flex items-center gap-1">
             <button
               type="button"
               onClick={() => setRecordingTrigger((r) => !r)}
@@ -346,7 +367,7 @@ export function KeyInspectorPanel() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
           {binding.action.type === "open_folder" && binding.action.folder_id && (
             <button
               type="button"
@@ -384,10 +405,12 @@ export function KeyInspectorPanel() {
         </div>
       </div>
 
-      {/* Inspector Body: Appearance (Left) + Action Config (Right) */}
-      <div className="grid flex-1 grid-cols-12 gap-4 overflow-y-auto px-4 py-3">
+      {/* Inspector Body: Container-Responsive (Stacked <680px, 2-Column >=680px) */}
+      {!inspectorCollapsed && (
+      <div className="nd-inspector-container min-h-0 flex-1 overflow-y-auto px-3.5 py-3 sm:px-4">
+        <div className="nd-inspector-grid">
         {/* Left: Visual Appearance */}
-        <div className="col-span-5 flex gap-3 border-r border-white/[0.06] pr-4">
+        <div className="nd-inspector-left flex min-w-0 gap-3">
           {/* Interactive Preview Tile */}
           <div className="flex flex-col items-center gap-2">
             <button
@@ -507,7 +530,7 @@ export function KeyInspectorPanel() {
         </div>
 
         {/* Right: Action-Specific Configuration */}
-        <div className="col-span-7 space-y-2.5 text-xs">
+        <div className="min-w-0 space-y-2.5 text-xs">
           {binding.action.type === "open_app" && (() => {
             const appAction = binding.action;
             const argsJoined = appAction.args.join(" ").trim();
@@ -1419,7 +1442,9 @@ export function KeyInspectorPanel() {
             </p>
           )}
         </div>
+        </div>
       </div>
+      )}
 
       {iconPickerOpen && (
         <IconPickerModal

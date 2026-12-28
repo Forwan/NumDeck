@@ -449,7 +449,7 @@ export function VolumeMeterBar({
   return (
     <div
       ref={containerRef}
-      className={`relative ${compact ? "w-full" : "w-full max-w-[424px]"}`}
+      className="relative w-full"
     >
       <div
         onWheel={handleBarWheel}
@@ -571,7 +571,7 @@ export function VolumeMeterBar({
               : `Volume: ${displayVol}%`
           }
           className={[
-            "relative flex-1 overflow-hidden rounded-full bg-slate-900/35 ring-1 ring-white/10",
+            "relative min-w-[44px] flex-1 overflow-hidden rounded-full bg-slate-900/35 ring-1 ring-white/10",
             compact ? "h-2" : "h-2.5",
             interactive ? "cursor-pointer" : "pointer-events-none",
           ].join(" ")}

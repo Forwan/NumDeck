@@ -1,5 +1,5 @@
 import { useDraggable } from "@dnd-kit/core";
-import { ChevronDown, ChevronRight, GripVertical, Search } from "lucide-react";
+import { ChevronDown, ChevronRight, GripVertical, Plus, Search, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import {
   ACTION_CATALOG,
@@ -16,11 +16,13 @@ function DraggableActionItem({
   tpl,
   lang,
   isLight,
+  isDrawer,
   onQuickAssign,
 }: {
   tpl: ActionTemplate;
   lang: Lang;
   isLight: boolean;
+  isDrawer?: boolean;
   onQuickAssign: (tpl: ActionTemplate) => void;
 }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
@@ -60,15 +62,38 @@ function DraggableActionItem({
           {lang === "en" ? tpl.descEn : tpl.descId}
         </div>
       </div>
-      <GripVertical
-        size={14}
-        className="shrink-0 text-zinc-600 transition-colors group-hover:text-zinc-400"
-      />
+      {isDrawer ? (
+        <button
+          type="button"
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.stopPropagation();
+            onQuickAssign(tpl);
+          }}
+          title={lang === "en" ? "Assign to selected key" : "Pasang ke tombol terpilih"}
+          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-sky-500/40 bg-sky-500/15 text-sky-300 hover:bg-sky-500/25"
+        >
+          <Plus size={12} />
+        </button>
+      ) : (
+        <GripVertical
+          size={14}
+          className="shrink-0 text-zinc-600 transition-colors group-hover:text-zinc-400"
+        />
+      )}
     </div>
   );
 }
 
-export function ActionLibrarySidebar() {
+interface ActionLibrarySidebarProps {
+  isDrawer?: boolean;
+  onClose?: () => void;
+}
+
+export function ActionLibrarySidebar({
+  isDrawer = false,
+  onClose,
+}: ActionLibrarySidebarProps) {
   const snapshot = useDeckStore((s) => s.snapshot);
   const selectedKey = useDeckStore((s) => s.selectedKey);
   const setBinding = useDeckStore((s) => s.setBinding);
@@ -118,20 +143,47 @@ export function ActionLibrarySidebar() {
     } else {
       await setBinding(selectedKey, tpl.createBinding(lang));
     }
+    if (isDrawer) {
+      onClose?.();
+    }
   };
 
   return (
-    <aside className="flex w-72 shrink-0 flex-col border-l border-white/[0.07] bg-[#10131c]">
+    <aside
+      className={
+        isDrawer
+          ? "fixed inset-y-0 right-0 z-40 flex w-[min(320px,86dvw)] flex-col border-l border-white/10 bg-[#10131c] shadow-2xl"
+          : "flex w-64 shrink-0 flex-col border-l border-white/[0.07] bg-[#10131c] xl:w-72 2xl:w-80"
+      }
+    >
       <div className="border-b border-white/[0.07] px-3.5 py-3">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2">
           <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-300">
             {t(lang, "actionLibrary")}
           </h2>
-          <span className="rounded bg-white/5 px-1.5 py-0.5 font-mono text-[10px] text-zinc-400">
-            {ACTION_CATALOG.length}
-          </span>
+          <div className="flex items-center gap-1.5">
+            <span className="rounded bg-white/5 px-1.5 py-0.5 font-mono text-[10px] text-zinc-400">
+              {ACTION_CATALOG.length}
+            </span>
+            {onClose && (
+              <button
+                type="button"
+                onClick={onClose}
+                title={lang === "en" ? "Close Action Library" : "Tutup Pustaka Aksi"}
+                className="rounded-lg p-1 text-zinc-400 hover:bg-white/10 hover:text-white"
+              >
+                <X size={14} />
+              </button>
+            )}
+          </div>
         </div>
-        <p className="mt-1 text-[11px] text-zinc-500">{t(lang, "dragHint")}</p>
+        <p className="mt-1 text-[11px] text-zinc-500">
+          {isDrawer
+            ? lang === "en"
+              ? "Click + or double-click any action to assign it to the selected key."
+              : "Klik + atau klik ganda aksi untuk pasang ke tombol yang dipilih."
+            : t(lang, "dragHint")}
+        </p>
 
         <div className="relative mt-2.5">
           <Search
@@ -148,7 +200,7 @@ export function ActionLibrarySidebar() {
         </div>
       </div>
 
-      <div className="flex-1 space-y-3 overflow-y-auto px-3 py-3">
+      <div className="flex-1 space-y-3 overflow-y-auto overscroll-contain px-3 py-3">
         {ACTION_CATEGORIES.map((cat) => {
           const items = filtered.filter((i) => i.category === cat.id);
           if (items.length === 0) return null;
@@ -174,6 +226,7 @@ export function ActionLibrarySidebar() {
                       tpl={tpl}
                       lang={lang}
                       isLight={isLight}
+                      isDrawer={isDrawer}
                       onQuickAssign={handleQuickAssign}
                     />
                   ))}

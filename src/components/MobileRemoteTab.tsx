@@ -535,8 +535,8 @@ export function MobileRemoteTab({
           </button>
         </div>
 
-        <div className="grid grid-cols-12 gap-2">
-          <div className="col-span-8">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-12">
+          <div className="sm:col-span-8">
             <label className="mb-1 block text-[10px] font-semibold uppercase text-zinc-400">
               {lang === "en" ? "PC Network IP (Wi-Fi / Ethernet / USB)" : "Alamat IP PC (Wi-Fi / LAN / USB)"}
             </label>
@@ -572,7 +572,7 @@ export function MobileRemoteTab({
             </select>
           </div>
 
-          <div className="col-span-4">
+          <div className="sm:col-span-4">
             <label className="mb-1 block text-[10px] font-semibold uppercase text-zinc-400">
               Port
             </label>

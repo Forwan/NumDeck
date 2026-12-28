@@ -14,9 +14,9 @@
 
 <br />
 
-[![Download Installer (.exe)](https://img.shields.io/badge/Download%20Installer%20(.exe)-3.46%20MB%20(Recommended)-10b981?style=for-the-badge&logo=windows&logoColor=white)](./installer/NumDeck_0.1.0_x64-setup.exe)
-[![Download MSI](https://img.shields.io/badge/MSI%20Installer-5.20%20MB-0284c7?style=for-the-badge)](./installer/NumDeck_0.1.0_x64_en-US.msi)
-[![Download Portable](https://img.shields.io/badge/Portable%20(.exe)-12.68%20MB-6366f1?style=for-the-badge)](./installer/NumDeck_0.1.0_x64-portable.exe)
+[![Download Installer (.exe)](https://img.shields.io/badge/Download%20Installer%20(.exe)-3.55%20MB%20(Recommended)-10b981?style=for-the-badge&logo=windows&logoColor=white)](./installer/NumDeck_0.1.0_x64-setup.exe)
+[![Download MSI](https://img.shields.io/badge/MSI%20Installer-5.31%20MB-0284c7?style=for-the-badge)](./installer/NumDeck_0.1.0_x64_en-US.msi)
+[![Download Portable](https://img.shields.io/badge/Portable%20(.exe)-13.0%20MB-6366f1?style=for-the-badge)](./installer/NumDeck_0.1.0_x64-portable.exe)
 
 [Open `installer/` Folder](./installer/) · [Mobile Remote (Wi-Fi / USB)](#1-mobile-remote-android--iphone--wi-fi--lan--usb-tethering) · [OBS & Soundboard](#2-full-obs-studio-suite-29-commands--real-time-live-status) · [UI Preview](#ui-preview--feature-tour) · [Button Guide](#complete-ui--button-guide) · [Performance](#performance-benchmarks-task-manager) · [Support](#support-the-project)
 
@@ -38,7 +38,7 @@ A dedicated hardware Stream Deck costs **~$150 USD (Rp 2.300.000+)**. With **Num
 |---|---:|---:|:---:|:---:|:---:|
 | **Hardware Stream Deck (15-key)** | ~$150 (`Rp 2.300.000+`) | 15 | Built-in LCD | Plugin | Yes |
 | **NumDeck Wann + External USB/2.4G Numpad** | **~$3–$15 (`Rp 40k–110k`)** | **17** *(incl. NumLock)* | **Yes (Overlay HUD)** | **Built-in (WASAPI)** | **Built-in + Virtual Mic** |
-| **NumDeck Wann + Android / iPhone (Wi-Fi or USB)** | **$0 (Free)** | **17 Touch Keys** *(Portrait & XL)* | **Fullscreen Touch PWA** | **Built-in Drawer** | **Built-in + Live Status** |
+| **NumDeck Wann + Android / iPhone (Wi-Fi or USB)** | **$0 (Free)** | **17 Touch Keys** *(Portrait & XL)* | **Fullscreen Touch PWA + Swipe** | **GoXLR Fader Console + Now Playing** | **Built-in + Live Status** |
 | **NumDeck Wann + Built-in Numpad / 2nd KB** | **$0 (Free)** | **16–17** | **Yes (Overlay HUD)** | **Built-in (WASAPI)** | **Built-in + Virtual Mic** |
 
 ### Live Look — Desktop UI, Floating HUD & Mobile Browser
@@ -71,7 +71,9 @@ Any standard **18-key USB or 2.4GHz Wireless Numeric Keypad** works out of the b
 Turn any **Android phone, iPhone, or tablet** into a responsive **Touch Stream Deck** — **no app store or APK installation required** (runs directly in your mobile browser and supports fullscreen *Add to Home Screen*):
 
 - **Two Connection Modes:** Connect over local **Wi-Fi / LAN** OR directly via a **USB Data Cable (USB Tethering)** — auto-detects Android RNDIS/NCM and iPhone *Apple Mobile Device Ethernet* adapters (works even with **Mobile Data turned OFF**, using **0 cellular data**!).
-- **Adaptive Touch Layouts:** **4×5 Numpad Portrait** on phones and **6×3 Stream Deck XL Landscape** on sideways phones & tablets — complete with haptic feedback, hold-to-repeat volume buttons, Wake Lock (screen stays awake), Fullscreen mode, Dark / Liquid Glass themes, and a built-in **Audio Mixer Drawer**.
+- **Adaptive Touch Layouts + Swipe Page Navigation:** **4×5 Numpad Portrait** on phones and **6×3 Stream Deck XL Landscape** on sideways phones & tablets — **swipe left/right** anywhere on the deck to flip pages smoothly (with safe tap-vs-swipe protection and page indicator dots), plus haptic feedback, hold-to-repeat volume buttons, Wake Lock, Fullscreen mode, and Dark / Liquid Glass themes.
+- **Fullscreen GoXLR-Style Vertical Audio Fader Console + Integrated Now Playing:** Tap the **Mixer (`Sliders %`)** button on your phone/tablet to open a full-height vertical fader console — drag smooth vertical touch faders for **Master Speaker**, **Mic LIVE/MUTED Pad**, and **every active Windows audio app** (Spotify, Discord, Chrome, OBS, Games) with real `.exe` icons, paired with an integrated **Now Playing Console Card** (dedicated card in Portrait, sleek inline console pill in Landscape)!
+- **Live Now Playing Media Bar (Spotify / YouTube / Chrome / Apple Music / VLC):** Native Windows SMTC media readout (zero login or API keys required) featuring **Album Art with subtle ambient cover glow, animated live equalizer bars, Track Title, Artist, Source App badge, and glitch-free Prev / Play-Pause / Next controls** (with 6s track-transition hysteresis so rapid skipping never flickers) across **Mobile Remote**, **Overlay HUD**, and **Desktop Studio**!
 - **Real-Time Sync & Live Indicators:** Desktop TopBar (`● Mobile · 1`), Deck Chassis, Overlay HUD (`📱 1`), System Tray, and Toast notifications show live connected phone counts. Protected by a local 8-character **Pairing PIN** with **0% cloud dependency** and **0% CPU when disabled**.
 - **Mobile-Only Mode (`KB ON` / `KB OFF` — Pause Keyboard While Connected):** Dedicated 1-click button right in the **Desktop TopBar** (appears next to `● Mobile · 1` when a phone connects), **Phone Header (`KB ON / KB OFF`)**, **Settings → Mobile Remote**, or **System Tray** — disables physical PC keyboard shortcuts while a phone is connected so accidental Numpad presses never trigger actions, and automatically resumes your keyboard when the phone disconnects.
 - **Unified Master ON/OFF Control:** Turning NumDeck **OFF** (`⏻ OFF` from Desktop, Overlay HUD, System Tray, or Phone header / `NUM` key) cleanly pauses actions across **Keyboard, Overlay HUD, and Mobile** (dimming inactive tiles so nothing fires accidentally), distinct from `KB OFF` which only pauses the physical PC keyboard.
@@ -86,6 +88,21 @@ Turn any **Android phone, iPhone, or tablet** into a responsive **Touch Stream D
     <td align="center" valign="bottom">
       <b>Mobile Landscape (6×3 Stream Deck XL)</b><br /><br />
       <img src="docs/images/mobile-ui-landscape.png" alt="NumDeck Mobile Touch Deck — Landscape 6x3 XL Layout" width="540" />
+    </td>
+  </tr>
+</table>
+</div>
+
+<div align="center">
+<table>
+  <tr>
+    <td align="center" valign="bottom">
+      <b>Audio Fader Console + Now Playing (Portrait)</b><br /><br />
+      <img src="docs/images/mobile-fader-portrait.png" alt="NumDeck Mobile GoXLR-style Vertical Audio Fader Console with Integrated Now Playing (Portrait)" width="215" />
+    </td>
+    <td align="center" valign="bottom">
+      <b>Audio Fader Console + Inline Now Playing (Landscape)</b><br /><br />
+      <img src="docs/images/mobile-fader-landscape.png" alt="NumDeck Mobile GoXLR-style Vertical Audio Fader Console with Inline Now Playing Pill (Landscape)" width="540" />
     </td>
   </tr>
 </table>
@@ -162,9 +179,11 @@ Skip blank-slate configuration with **5 ready-to-use pro profiles** — **OBS St
 
 ---
 
-### 5. Visual Studio Editor — Dark Mode & Liquid Glass Light Mode
+### 5. Responsive Visual Studio Editor — Dark Mode & Liquid Glass Light Mode
 
 Drag actions from the **Action Library**, drop onto any key, drag keys onto each other to swap, or right-click to copy/paste/test. Switch anytime between **Dark**, **Light (Liquid Glass)**, and **System** themes, and between **English (Default)** and **Bahasa Indonesia**.
+
+- **Fully Responsive from Compact (`620×520`) to 4K Monitors:** The Numpad/Function/QWERTY grid, Audio Bar, and Now Playing Bar fluidly scale using CSS Container Queries; the **TopBar** wraps cleanly on narrow windows; the **Action Library** automatically turns into a toggleable slide-over drawer below `1024px`; the **Key Inspector** stacks/expands adaptively and includes a 1-click collapse toggle; and **Settings** displays all 7 tabs cleanly in 2 wrapped rows on compact windows (no horizontal scrolling required).
 
 <details open>
 <summary><b>View Light Mode (Liquid Glass) Studio Screenshot</b></summary>
@@ -241,7 +260,8 @@ Understand every control and button at a glance before installing:
 | **`KB ON` / `KB OFF` Button** *(while connected)* | Dedicated 1-click Mobile-Only button that appears in the TopBar whenever a phone is connected to pause/resume physical PC keyboard shortcuts instantly. |
 | **`EN` / `ID` (`Globe`)** | 1-click switch between **English (Default)** and **Bahasa Indonesia** (syncs Studio, Overlay, and System Tray). |
 | **Theme (`Sun` / `Moon`)** | 1-click toggle between **Dark Mode** and **Liquid Glass Light Mode**. |
-| **Settings (`Gear`)** | Open Keyboard Picker, Overlay HUD, OBS WebSocket, **Soundboard & Voice**, **Mobile Remote (Wi-Fi / USB Tethering)**, **Template Gallery**, and General & Backup settings. |
+| **Settings (`Gear`)** | Open Keyboard Picker, Overlay HUD, OBS WebSocket, **Soundboard & Voice**, **Mobile Remote (Wi-Fi / USB Tethering)**, **Template Gallery**, and General & Backup settings (responsive 2-row tabs on compact windows, sidebar on wide windows). |
+| **Action Library Toggle (`PanelRight`)** | Show/hide the Action Library sidebar on desktop, or open the slide-over Action Library drawer on narrow windows (`< 1024px`). |
 
 ### Top Audio Bar & App Mixer Controls
 
@@ -272,8 +292,9 @@ Understand every control and button at a glance before installing:
 |---|---|
 | **Connection Dot (Green / Amber)** | Live WebSocket connection status to your Windows PC (auto-reconnects if signal drops). |
 | **Master Power (`⏻ ON` / `⏻ OFF`) & OFF Banner** | Toggle NumDeck ON/OFF across all devices directly from your phone (works in every mode, including `Always On` / `Custom Hotkey`). When OFF, tiles dim & lock with a 1-tap banner to turn back ON. |
-| **Profile & Page Selector (`1`, `2`, …)** | Switch PC profiles or pages directly from your phone — synced live with Desktop & Overlay HUD. |
-| **Audio Mixer Drawer (`Sliders % ▾`)** | Opens touch sliders for Windows Master Volume, Mic Mute, and every active audio app (Spotify, Discord, Chrome, Games). |
+| **Profile & Page Selector (`1`, `2`, …) + Swipe** | Switch PC profiles or pages directly from your phone — or **swipe left / right** anywhere on the touch grid to flip pages smoothly. |
+| **Live Now Playing Bar** | Shows active song cover, title, artist, source app (Spotify/YouTube/Chrome/etc.), and interactive **Prev / Play-Pause / Next** controls automatically whenever media is playing. |
+| **Vertical Audio Fader Console (`Sliders % ▾`)** | Opens the fullscreen GoXLR-style vertical fader console with touch faders & Mute pads for Windows Master Speaker, Microphone, and every active audio app (Spotify, Discord, Chrome, Games). |
 | **Keyboard Lock (`KB ON` / `KB OFF`)** | Toggle **Mobile-Only Mode** directly from your phone — pauses physical PC keyboard shortcuts while connected to prevent accidental Numpad presses. |
 | **Wake Lock (`Zap`)** | Keeps your phone screen awake while standing on your desk as a dedicated touch deck. |
 | **Theme (`Sun` / `Moon`)** | Switch Mobile Deck between **Dark OLED** and **Liquid Glass Light Mode** independently. |
@@ -338,16 +359,16 @@ Measured directly on **Windows 11 (12 logical CPUs)** across the **entire NumDec
 - **Eco System Tray Mode:** Closing the Studio window to System Tray tears down the WebView2 UI completely (releasing >95% of RAM) while the pure-Rust daemon + keyboard hook continues running at **~5–10 MB RAM and 0.00% CPU**. Clicking the Tray icon recreates Studio cleanly on demand.
 - **Lazy Overlay HUD & Zero-Idle Background Services:** The Overlay WebView2 renderer is destroyed when `Off`; OBS live polling and the Mobile Remote server consume **0% CPU** when turned off or idle in Tray.
 - **Adaptive Polling & Event-Driven Watchers:** Windows WASAPI audio polling automatically pauses while hidden in Tray (unless a Mobile client is actively connected), and the Click-Through hover watcher blocks with `0 wakeups/sec` whenever unlocked.
-- **Compact Installers:** LTO-optimized, stripped Rust release build (`3.46 MB` NSIS installer / `5.20 MB` MSI).
+- **Compact Installers:** LTO-optimized, stripped Rust release build (`3.55 MB` NSIS installer / `5.31 MB` MSI).
 
 ---
 
 ## Installation
 
 1. Open the **[`installer/`](./installer/)** folder and download one of the ready-to-use Windows builds:
-   - **[`NumDeck_0.1.0_x64-setup.exe`](./installer/NumDeck_0.1.0_x64-setup.exe)** *(3.46 MB — Recommended: fast per-user Windows Setup Wizard, no Admin UAC required)*
-   - **[`NumDeck_0.1.0_x64_en-US.msi`](./installer/NumDeck_0.1.0_x64_en-US.msi)** *(5.20 MB — Standard Windows MSI package)*
-   - **[`NumDeck_0.1.0_x64-portable.exe`](./installer/NumDeck_0.1.0_x64-portable.exe)** *(12.68 MB — Standalone portable executable, no installation required)*
+   - **[`NumDeck_0.1.0_x64-setup.exe`](./installer/NumDeck_0.1.0_x64-setup.exe)** *(3.55 MB — Recommended: fast per-user Windows Setup Wizard, no Admin UAC required)*
+   - **[`NumDeck_0.1.0_x64_en-US.msi`](./installer/NumDeck_0.1.0_x64_en-US.msi)** *(5.31 MB — Standard Windows MSI package)*
+   - **[`NumDeck_0.1.0_x64-portable.exe`](./installer/NumDeck_0.1.0_x64-portable.exe)** *(13.0 MB — Standalone portable executable, no installation required)*
    - *(Optional)* Verify file integrity with **[`SHA256SUMS.txt`](./installer/SHA256SUMS.txt)**.
 2. Click **Download raw file** on GitHub, run the installer (or portable `.exe`), and launch **NumDeck Wann**.
 3. User settings & icons are stored locally in:
@@ -372,7 +393,7 @@ pnpm install
 # Run in development mode
 pnpm tauri dev
 
-# Typecheck & run automated Rust tests (39 tests)
+# Typecheck & run automated Rust tests (43 tests)
 pnpm typecheck
 cargo test --manifest-path src-tauri/Cargo.toml -- --test-threads=1
 

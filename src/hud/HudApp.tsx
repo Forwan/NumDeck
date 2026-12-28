@@ -2,6 +2,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Droplet, Lock, LockOpen, Maximize2, Minus, Pin, PinOff, Smartphone, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { DeckKeyTile } from "../components/DeckKeyTile";
+import { NowPlayingBar } from "../components/NowPlayingBar";
 import { ObsIcon } from "../components/ObsIcon";
 import { VolumeMeterBar } from "../components/VolumeMeterBar";
 import { formatDurationCompact } from "../lib/obsStatus";
@@ -854,6 +855,18 @@ export function HudApp() {
             lang={lang}
           />
         </div>
+
+        {/* Live Now Playing Media Bar (auto-hides when nothing is playing) */}
+        {snapshot.now_playing && (hudCfg.show_now_playing ?? true) && (
+          <div className="relative z-20 mb-2">
+            <NowPlayingBar
+              nowPlaying={snapshot.now_playing}
+              variant="hud"
+              interactive={!hudCfg.click_through}
+              onMediaCommand={(cmd) => tauriApi.mediaTransport(cmd).catch(() => {})}
+            />
+          </div>
+        )}
 
         {/* Adaptive Interactive Deck Grid — matches selected keyboard layout & HUD aspect */}
         {(() => {

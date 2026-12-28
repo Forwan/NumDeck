@@ -1,5 +1,6 @@
 use crate::actions::audio::{self, AudioAppSession, AudioStatus};
-use crate::actions::input::set_physical_numlock;
+use crate::actions::input::{self, set_physical_numlock};
+use crate::actions::media_session;
 use crate::actions::obs;
 use crate::actions::soundboard::{self, AudioOutputDeviceInfo, SoundboardHandle};
 use crate::actions::voice_bridge::{
@@ -366,6 +367,50 @@ pub async fn trigger_key(
             .await?;
         }
     }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn media_transport(
+    app: AppHandle,
+    state: State<'_, Arc<AppState>>,
+    command: MediaCommand,
+) -> Result<(), String> {
+    media_session::mark_media_transport_activity();
+    tokio::task::spawn_blocking(move || {
+        if !media_session::try_send_smtc_command(command) {
+            input::send_media_command(command);
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+
+    // Non-blocking follow-up refreshes so rapid Previous/Next skips stay instant & never
+    // overwrite an active Now Playing bar with None while the player reloads metadata.
+    let app_c = app.clone();
+    let state_c = Arc::clone(state.inner());
+    tauri::async_runtime::spawn(async move {
+        for delay_ms in [160u64, 650u64] {
+            tokio::time::sleep(std::time::Duration::from_millis(delay_ms)).await;
+            if let Ok(Some(next_np)) =
+                tokio::task::spawn_blocking(media_session::query_now_playing).await
+            {
+                let changed = if let Ok(mut rt) = state_c.runtime.write() {
+                    if rt.now_playing.as_ref() != Some(&next_np) {
+                        rt.now_playing = Some(next_np);
+                        true
+                    } else {
+                        false
+                    }
+                } else {
+                    false
+                };
+                if changed {
+                    emit_state_update(&app_c, &state_c);
+                }
+            }
+        }
+    });
     Ok(())
 }
 

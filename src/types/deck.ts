@@ -252,6 +252,7 @@ export interface HudSettings {
   click_through: boolean;
   always_on_top: boolean;
   minimized: boolean;
+  show_now_playing?: boolean;
   scale: number;
   width: number | null;
   height: number | null;
@@ -368,6 +369,15 @@ export interface FolderBreadcrumb {
   name: string;
 }
 
+export interface NowPlayingInfo {
+  title: string;
+  artist: string;
+  album: string | null;
+  source_app: string;
+  playing: boolean;
+  artwork_data_url: string | null;
+}
+
 export interface FrontendStateSnapshot {
   config: AppConfig;
   deck_active: boolean;
@@ -382,6 +392,7 @@ export interface FrontendStateSnapshot {
   speaker_volume: number;
   selected_audio_app: string | null;
   audio_sessions: AudioAppSession[];
+  now_playing?: NowPlayingInfo | null;
   obs_status?: ObsLiveStatus;
   mobile_status?: MobileRuntimeStatus;
   keyboard_paused_by_mobile?: boolean;

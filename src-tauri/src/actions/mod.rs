@@ -2,6 +2,7 @@ pub mod audio;
 pub mod icon_extract;
 pub mod input;
 pub mod launcher;
+pub mod media_session;
 pub mod obs;
 pub mod soundboard;
 pub mod voice_bridge;
@@ -221,9 +222,14 @@ pub fn execute_action(
             }
 
             Action::MediaControl { command } => {
-                tokio::task::spawn_blocking(move || input::send_media_command(command))
-                    .await
-                    .map_err(|e| e.to_string())?;
+                media_session::mark_media_transport_activity();
+                tokio::task::spawn_blocking(move || {
+                    if !media_session::try_send_smtc_command(command) {
+                        input::send_media_command(command);
+                    }
+                })
+                .await
+                .map_err(|e| e.to_string())?;
                 Ok(())
             }
 

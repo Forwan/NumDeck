@@ -1,5 +1,4 @@
 import {
-  AppWindow,
   ChevronDown,
   ChevronUp,
   CornerUpLeft,
@@ -8,7 +7,6 @@ import {
   KeyRound,
   LogOut,
   Maximize,
-  Mic,
   MicOff,
   Minimize,
   Moon,
@@ -16,17 +14,17 @@ import {
   SlidersHorizontal,
   Smartphone,
   Sun,
-  Volume2,
   VolumeX,
   Wifi,
   WifiOff,
-  X,
   Zap,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { KeyIconView } from "../components/KeyIconView";
+import { NowPlayingBar } from "../components/NowPlayingBar";
 import { NumDeckLogo } from "../components/NumDeckLogo";
 import { ObsIcon } from "../components/ObsIcon";
+import { MobileFaderMixer } from "./MobileFaderMixer";
 import {
   formatPairingToken,
   getInitialMobileToken,
@@ -100,6 +98,7 @@ interface MobileTileProps {
   obsStatus?: ObsLiveStatus;
   landscape: boolean;
   gridStyle?: React.CSSProperties;
+  onSingleTap: () => void;
   onPressStart: () => void;
   onPressEnd: () => void;
 }
@@ -122,9 +121,17 @@ function MobileTouchTile({
   obsStatus,
   landscape,
   gridStyle,
+  onSingleTap,
   onPressStart,
   onPressEnd,
 }: MobileTileProps) {
+  const gestureRef = useRef<{
+    x: number;
+    y: number;
+    moved: boolean;
+    startedHold: boolean;
+    holdTimer: number | null;
+  } | null>(null);
   const audioAction = binding?.action.type === "audio_control" ? binding.action : null;
   const audioTarget = audioAction?.target ?? { kind: "mixer_active" as const };
   const selectedMixerSession = selectedAudioApp
@@ -397,28 +404,80 @@ function MobileTouchTile({
   const isObsMutedKey =
     (obsAction?.op === "toggle_input_mute" || obsAction?.op === "set_input_mute") && obsStateDanger;
 
+  const isRepeatable = Boolean(
+    binding?.repeat_on_hold ||
+      (audioAction &&
+        (audioAction.command === "volume_up" || audioAction.command === "volume_down")) ||
+      obsAction?.op === "adjust_input_volume"
+  );
+
+  const clearTileGesture = () => {
+    const g = gestureRef.current;
+    if (!g) return;
+    if (g.holdTimer !== null) window.clearTimeout(g.holdTimer);
+    if (g.startedHold) onPressEnd();
+    gestureRef.current = null;
+  };
+
   return (
     <button
       type="button"
       disabled={!hasContent || isBlockedByDeckOff}
       onPointerDown={(e) => {
         if (!hasContent || isBlockedByDeckOff) return;
-        e.preventDefault();
-        vibrateTap(12);
-        onPressStart();
+        clearTileGesture();
+        const state = {
+          x: e.clientX,
+          y: e.clientY,
+          moved: false,
+          startedHold: false,
+          holdTimer: null as number | null,
+        };
+        if (isRepeatable) {
+          state.holdTimer = window.setTimeout(() => {
+            if (!state.moved && gestureRef.current === state) {
+              state.startedHold = true;
+              vibrateTap(12);
+              onPressStart();
+            }
+          }, 150);
+        }
+        gestureRef.current = state;
       }}
-      onPointerUp={(e) => {
-        e.preventDefault();
-        onPressEnd();
+      onPointerMove={(e) => {
+        const g = gestureRef.current;
+        if (!g || g.moved) return;
+        if (Math.hypot(e.clientX - g.x, e.clientY - g.y) >= 14) {
+          g.moved = true;
+          if (g.holdTimer !== null) {
+            window.clearTimeout(g.holdTimer);
+            g.holdTimer = null;
+          }
+          if (g.startedHold) {
+            g.startedHold = false;
+            onPressEnd();
+          }
+        }
       }}
-      onPointerCancel={() => onPressEnd()}
-      onPointerLeave={() => onPressEnd()}
+      onPointerUp={() => {
+        const g = gestureRef.current;
+        if (!g) return;
+        if (g.holdTimer !== null) window.clearTimeout(g.holdTimer);
+        gestureRef.current = null;
+        if (g.startedHold) {
+          onPressEnd();
+        } else if (!g.moved) {
+          vibrateTap(12);
+          onSingleTap();
+        }
+      }}
+      onPointerCancel={clearTileGesture}
       onContextMenu={(e) => e.preventDefault()}
       style={{
         ...gridStyle,
         background: tileBg,
         borderColor,
-        touchAction: "manipulation",
+        touchAction: "pan-y",
         WebkitTapHighlightColor: "transparent",
         ["--key-glow" as string]: isLight ? `${effectiveAccent}45` : `${effectiveAccent}80`,
       }}
@@ -612,6 +671,7 @@ export default function MobileApp() {
   const toastTimerRef = useRef<number | null>(null);
   const wakeLockRef = useRef<{ release: () => Promise<void> } | null>(null);
   const heldKeyRef = useRef<NumpadKey | null>(null);
+  const swipeStartRef = useRef<{ x: number; y: number; time: number } | null>(null);
 
   const resolvedTheme: "dark" | "light" =
     themeOverride ??
@@ -934,6 +994,11 @@ export default function MobileApp() {
     ? activeMixerSession.muted
     : snapshot.speaker_muted;
 
+  const triggerSingleTap = (key: NumpadKey) => {
+    const isNumLockToggle = !numLockFree && key === "NumLock";
+    if (!snapshot.deck_active && !isNumLockToggle) return;
+    sendWs({ type: "trigger_key", key });
+  };
   const startKeyHold = (key: NumpadKey) => {
     const isNumLockToggle = !numLockFree && key === "NumLock";
     if (!snapshot.deck_active && !isNumLockToggle) return;
@@ -944,6 +1009,34 @@ export default function MobileApp() {
     if (heldKeyRef.current === key) {
       heldKeyRef.current = null;
       sendWs({ type: "key_hold_stop", key });
+    }
+  };
+
+  const handleDeckPointerDown = (e: React.PointerEvent<HTMLElement>) => {
+    if (mixerOpen || inFolder || !profile || profile.pages.length <= 1) return;
+    swipeStartRef.current = { x: e.clientX, y: e.clientY, time: Date.now() };
+  };
+
+  const handleDeckPointerUp = (e: React.PointerEvent<HTMLElement>) => {
+    const start = swipeStartRef.current;
+    swipeStartRef.current = null;
+    if (!start || mixerOpen || inFolder || !profile || profile.pages.length <= 1) return;
+    const dx = e.clientX - start.x;
+    const dy = e.clientY - start.y;
+    const dt = Date.now() - start.time;
+    if (dt < 700 && Math.abs(dx) >= 54 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+      const nextIdx =
+        dx < 0
+          ? Math.min(profile.pages.length - 1, snapshot.active_page_index + 1)
+          : Math.max(0, snapshot.active_page_index - 1);
+      if (nextIdx !== snapshot.active_page_index) {
+        vibrateTap(15);
+        sendWs({ type: "switch_page", page_index: nextIdx });
+        showToast({
+          kind: "info",
+          message: `${profile.pages[nextIdx]?.name ?? `Page ${nextIdx + 1}`} (${nextIdx + 1}/${profile.pages.length})`,
+        });
+      }
     }
   };
 
@@ -1224,239 +1317,186 @@ export default function MobileApp() {
         </button>
       )}
 
-      {/* Expandable Touch Audio & Per-App Volume Mixer Drawer */}
-      {mixerOpen && (
-        <div className="shrink-0 space-y-2 border-b border-white/10 bg-[#121622] px-3 py-2.5">
-          {/* Active Output Bar + Mic Mute */}
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() =>
-                sendWs({
-                  type: "toggle_audio_mute",
-                  app_id: activeMixerSession?.app_id ?? null,
-                })
-              }
-              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${
-                currentAudioMuted
-                  ? "border-rose-500/50 bg-rose-500/20 text-rose-300"
-                  : "border-white/10 bg-white/5 text-sky-300"
-              }`}
+      {/* Live Now Playing Media Bar (Deck View — inside Audio Fader Console it renders natively integrated!) */}
+      {connState === "connected" && !mixerOpen && snapshot.now_playing && (
+        <NowPlayingBar
+          nowPlaying={snapshot.now_playing}
+          variant="mobile"
+          isIdLang={isIdLang}
+          onMediaCommand={(command) => {
+            vibrateTap(10);
+            sendWs({ type: "media_control", command });
+          }}
+        />
+      )}
+
+      {/* Fullscreen GoXLR / Stream Deck+ Vertical Audio Fader Console OR Adaptive Touch Deck Grid */}
+      {mixerOpen ? (
+        <main className="relative flex-1 overflow-hidden">
+          <MobileFaderMixer
+            masterVolume={snapshot.speaker_volume}
+            masterMuted={snapshot.speaker_muted}
+            micMuted={snapshot.mic_muted}
+            sessions={snapshot.audio_sessions}
+            selectedAudioApp={snapshot.selected_audio_app}
+            nowPlaying={snapshot.now_playing ?? null}
+            landscape={landscape}
+            isLight={isLight}
+            isIdLang={isIdLang}
+            onSetVolume={(app_id, volume) =>
+              sendWs({ type: "set_audio_volume", app_id, volume })
+            }
+            onToggleMute={(app_id) => {
+              vibrateTap(10);
+              sendWs({ type: "toggle_audio_mute", app_id });
+            }}
+            onToggleMicMute={() => {
+              vibrateTap(12);
+              sendWs({ type: "toggle_mic_mute" });
+            }}
+            onSelectAudioApp={(app_id) => {
+              vibrateTap(8);
+              sendWs({ type: "select_audio_app", app_id });
+            }}
+            onMediaCommand={(command) => {
+              vibrateTap(10);
+              sendWs({ type: "media_control", command });
+            }}
+            onClose={() => setMixerOpen(false)}
+          />
+        </main>
+      ) : (
+        <main
+          onPointerDown={handleDeckPointerDown}
+          onPointerUp={handleDeckPointerUp}
+          onPointerCancel={() => {
+            swipeStartRef.current = null;
+          }}
+          style={{ touchAction: "pan-y" }}
+          className="relative flex flex-1 flex-col overflow-hidden p-2.5"
+        >
+          {landscape ? (
+            /* Landscape Stream Deck XL 6×3 Grid */
+            <div
+              className="grid flex-1 w-full gap-2"
+              style={{
+                gridTemplateColumns: "repeat(6, minmax(0, 1fr))",
+                gridTemplateRows: "repeat(3, minmax(0, 1fr))",
+              }}
             >
-              {activeMixerSession?.icon_data_url ? (
-                <img
-                  src={activeMixerSession.icon_data_url}
-                  alt={activeMixerSession.display_name}
-                  className={`h-5 w-5 rounded-sm object-contain ${
-                    currentAudioMuted ? "opacity-50 grayscale" : ""
-                  }`}
-                />
-              ) : currentAudioMuted ? (
-                <VolumeX size={16} />
-              ) : (
-                <Volume2 size={16} />
-              )}
-            </button>
-
-            <div className="min-w-0 flex-1">
-              <div className="mb-1 flex items-center justify-between text-[11px]">
-                <span className="truncate font-semibold text-zinc-200">
-                  {activeMixerSession ? activeMixerSession.display_name : "Master Speaker"}
-                </span>
-                <span className="font-mono font-bold text-sky-300">
-                  {currentAudioMuted ? "MUTED" : `${currentAudioVol}%`}
-                </span>
-              </div>
-              <input
-                type="range"
-                min={0}
-                max={100}
-                value={currentAudioVol}
-                onChange={(e) =>
-                  sendWs({
-                    type: "set_audio_volume",
-                    app_id: activeMixerSession?.app_id ?? null,
-                    volume: Number(e.target.value),
-                  })
-                }
-                className="h-2 w-full accent-sky-400"
-              />
-            </div>
-
-            {activeMixerSession && (
-              <button
-                type="button"
-                onClick={() => sendWs({ type: "select_audio_app", app_id: null })}
-                title="Back to Master"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-zinc-300"
-              >
-                <X size={14} />
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={() => sendWs({ type: "toggle_mic_mute" })}
-              className={`flex h-9 shrink-0 items-center gap-1 rounded-xl border px-2.5 text-[11px] font-bold ${
-                snapshot.mic_muted
-                  ? "border-rose-500/50 bg-rose-500/20 text-rose-300"
-                  : "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
-              }`}
-            >
-              {snapshot.mic_muted ? <MicOff size={14} /> : <Mic size={14} />}
-              <span>{snapshot.mic_muted ? "MUTED" : "MIC"}</span>
-            </button>
-          </div>
-
-          {/* Per-App Chips */}
-          {snapshot.audio_sessions.length > 0 && (
-            <div className="flex gap-1.5 overflow-x-auto pb-0.5">
-              <button
-                type="button"
-                onClick={() => sendWs({ type: "select_audio_app", app_id: null })}
-                className={`flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
-                  !activeMixerSession
-                    ? "border-sky-400/60 bg-sky-500/20 text-sky-200"
-                    : "border-white/10 bg-white/5 text-zinc-400"
-                }`}
-              >
-                <Volume2 size={12} />
-                <span>Master</span>
-              </button>
-              {snapshot.audio_sessions.map((sess) => {
-                const selected =
-                  activeMixerSession?.app_id.toLowerCase() === sess.app_id.toLowerCase();
+              {LANDSCAPE_KEY_ORDER.map((key) => {
+                const cap = getSlotTriggerCap(key, snapshot.config.settings);
                 return (
-                  <button
-                    key={sess.app_id}
-                    type="button"
-                    onClick={() => sendWs({ type: "select_audio_app", app_id: sess.app_id })}
-                    className={`flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
-                      selected
-                        ? "border-emerald-400/60 bg-emerald-500/20 text-emerald-200"
-                        : "border-white/10 bg-white/5 text-zinc-300"
-                    }`}
-                  >
-                    {sess.icon_data_url ? (
-                      <img
-                        src={sess.icon_data_url}
-                        alt=""
-                        className="h-3.5 w-3.5 rounded-sm object-contain"
-                      />
-                    ) : (
-                      <AppWindow size={12} />
-                    )}
-                    <span className="max-w-[90px] truncate">{sess.display_name}</span>
-                    <span className="font-mono text-[10px] opacity-75">
-                      {sess.muted ? "M" : `${sess.volume}%`}
-                    </span>
-                  </button>
+                  <MobileTouchTile
+                    key={key}
+                    keyId={key}
+                    capLabel={cap.label}
+                    binding={bindings[key]}
+                    isNumLockReserved={!numLockFree && key === "NumLock"}
+                    isAutoBack={inFolder && key === "Divide"}
+                    isPressed={Boolean(pressedKeys[key])}
+                    pulseSeq={pulseSeq[key] ?? 0}
+                    isLight={isLight}
+                    deckActive={snapshot.deck_active}
+                    numlockOn={snapshot.numlock_on}
+                    micMuted={snapshot.mic_muted}
+                    speakerMuted={snapshot.speaker_muted}
+                    speakerVolume={snapshot.speaker_volume}
+                    audioSessions={snapshot.audio_sessions}
+                    selectedAudioApp={snapshot.selected_audio_app}
+                    obsStatus={snapshot.obs_status}
+                    landscape
+                    onSingleTap={() => triggerSingleTap(key)}
+                    onPressStart={() => startKeyHold(key)}
+                    onPressEnd={() => stopKeyHold(key)}
+                  />
+                );
+              })}
+            </div>
+          ) : (
+            /* Portrait 4×5 Numpad Tactile Grid */
+            <div
+              className="grid flex-1 w-full gap-2"
+              style={{
+                gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
+                gridTemplateRows: "repeat(5, minmax(0, 1fr))",
+              }}
+            >
+              {NUMPAD_LAYOUT.map((spec) => {
+                const cap = getSlotTriggerCap(spec.key, snapshot.config.settings);
+                return (
+                  <MobileTouchTile
+                    key={spec.key}
+                    keyId={spec.key}
+                    capLabel={cap.label}
+                    binding={bindings[spec.key]}
+                    isNumLockReserved={!numLockFree && spec.key === "NumLock"}
+                    isAutoBack={inFolder && spec.key === "Divide"}
+                    isPressed={Boolean(pressedKeys[spec.key])}
+                    pulseSeq={pulseSeq[spec.key] ?? 0}
+                    isLight={isLight}
+                    deckActive={snapshot.deck_active}
+                    numlockOn={snapshot.numlock_on}
+                    micMuted={snapshot.mic_muted}
+                    speakerMuted={snapshot.speaker_muted}
+                    speakerVolume={snapshot.speaker_volume}
+                    audioSessions={snapshot.audio_sessions}
+                    selectedAudioApp={snapshot.selected_audio_app}
+                    obsStatus={snapshot.obs_status}
+                    landscape={false}
+                    gridStyle={{
+                      gridColumn: `${spec.colStart} / span ${spec.colSpan}`,
+                      gridRow: `${spec.rowStart} / span ${spec.rowSpan}`,
+                    }}
+                    onSingleTap={() => triggerSingleTap(spec.key)}
+                    onPressStart={() => startKeyHold(spec.key)}
+                    onPressEnd={() => stopKeyHold(spec.key)}
+                  />
                 );
               })}
             </div>
           )}
-        </div>
-      )}
 
-      {/* Main Adaptive Touch Stream Deck Grid */}
-      <main className="relative flex-1 overflow-hidden p-2.5">
-        {landscape ? (
-          /* Landscape Stream Deck XL 6×3 Grid */
-          <div
-            className="grid h-full w-full gap-2"
-            style={{
-              gridTemplateColumns: "repeat(6, minmax(0, 1fr))",
-              gridTemplateRows: "repeat(3, minmax(0, 1fr))",
-            }}
-          >
-            {LANDSCAPE_KEY_ORDER.map((key) => {
-              const cap = getSlotTriggerCap(key, snapshot.config.settings);
-              return (
-                <MobileTouchTile
-                  key={key}
-                  keyId={key}
-                  capLabel={cap.label}
-                  binding={bindings[key]}
-                  isNumLockReserved={!numLockFree && key === "NumLock"}
-                  isAutoBack={inFolder && key === "Divide"}
-                  isPressed={Boolean(pressedKeys[key])}
-                  pulseSeq={pulseSeq[key] ?? 0}
-                  isLight={isLight}
-                  deckActive={snapshot.deck_active}
-                  numlockOn={snapshot.numlock_on}
-                  micMuted={snapshot.mic_muted}
-                  speakerMuted={snapshot.speaker_muted}
-                  speakerVolume={snapshot.speaker_volume}
-                  audioSessions={snapshot.audio_sessions}
-                  selectedAudioApp={snapshot.selected_audio_app}
-                  obsStatus={snapshot.obs_status}
-                  landscape
-                  onPressStart={() => startKeyHold(key)}
-                  onPressEnd={() => stopKeyHold(key)}
-                />
-              );
-            })}
-          </div>
-        ) : (
-          /* Portrait 4×5 Numpad Tactile Grid */
-          <div
-            className="grid h-full w-full gap-2"
-            style={{
-              gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
-              gridTemplateRows: "repeat(5, minmax(0, 1fr))",
-            }}
-          >
-            {NUMPAD_LAYOUT.map((spec) => {
-              const cap = getSlotTriggerCap(spec.key, snapshot.config.settings);
-              return (
-                <MobileTouchTile
-                  key={spec.key}
-                  keyId={spec.key}
-                  capLabel={cap.label}
-                  binding={bindings[spec.key]}
-                  isNumLockReserved={!numLockFree && spec.key === "NumLock"}
-                  isAutoBack={inFolder && spec.key === "Divide"}
-                  isPressed={Boolean(pressedKeys[spec.key])}
-                  pulseSeq={pulseSeq[spec.key] ?? 0}
-                  isLight={isLight}
-                  deckActive={snapshot.deck_active}
-                  numlockOn={snapshot.numlock_on}
-                  micMuted={snapshot.mic_muted}
-                  speakerMuted={snapshot.speaker_muted}
-                  speakerVolume={snapshot.speaker_volume}
-                  audioSessions={snapshot.audio_sessions}
-                  selectedAudioApp={snapshot.selected_audio_app}
-                  obsStatus={snapshot.obs_status}
-                  landscape={false}
-                  gridStyle={{
-                    gridColumn: `${spec.colStart} / span ${spec.colSpan}`,
-                    gridRow: `${spec.rowStart} / span ${spec.rowSpan}`,
+          {/* Subtle Swipe Page Indicator Dots */}
+          {!inFolder && profile && profile.pages.length > 1 && (
+            <div className="mt-1.5 flex shrink-0 items-center justify-center gap-1.5">
+              {profile.pages.map((pg, idx) => (
+                <button
+                  key={pg.id}
+                  type="button"
+                  onClick={() => {
+                    vibrateTap(8);
+                    sendWs({ type: "switch_page", page_index: idx });
                   }}
-                  onPressStart={() => startKeyHold(spec.key)}
-                  onPressEnd={() => stopKeyHold(spec.key)}
+                  title={pg.name}
+                  className={`h-1.5 rounded-full transition-all ${
+                    idx === snapshot.active_page_index
+                      ? "w-5 bg-sky-400"
+                      : "w-1.5 bg-zinc-500/50"
+                  }`}
                 />
-              );
-            })}
-          </div>
-        )}
-
-        {/* Toast overlay */}
-        {toast && (
-          <div className="pointer-events-none fixed bottom-4 left-1/2 z-50 -translate-x-1/2">
-            <div
-              className={`rounded-full border px-4 py-1.5 text-xs font-semibold shadow-2xl backdrop-blur-md ${
-                toast.kind === "error"
-                  ? "border-rose-500/50 bg-rose-950/90 text-rose-200"
-                  : toast.kind === "success"
-                  ? "border-emerald-500/50 bg-emerald-950/90 text-emerald-200"
-                  : "border-sky-500/40 bg-[#141a2b]/95 text-sky-100"
-              }`}
-            >
-              {toast.message}
+              ))}
             </div>
-          </div>
-        )}
-      </main>
+          )}
+
+          {/* Toast overlay */}
+          {toast && (
+            <div className="pointer-events-none fixed bottom-4 left-1/2 z-50 -translate-x-1/2">
+              <div
+                className={`rounded-full border px-4 py-1.5 text-xs font-semibold shadow-2xl backdrop-blur-md ${
+                  toast.kind === "error"
+                    ? "border-rose-500/50 bg-rose-950/90 text-rose-200"
+                    : toast.kind === "success"
+                    ? "border-emerald-500/50 bg-emerald-950/90 text-emerald-200"
+                    : "border-sky-500/40 bg-[#141a2b]/95 text-sky-100"
+                }`}
+              >
+                {toast.message}
+              </div>
+            </div>
+          )}
+        </main>
+      )}
     </div>
   );
 }

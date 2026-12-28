@@ -10,6 +10,7 @@ import type {
   FrontendStateSnapshot,
   HudMode,
   KeyStateEvent,
+  MediaCommand,
   MobileRuntimeStatus,
   ObsFilterInfo,
   ObsMetadata,
@@ -62,6 +63,9 @@ export const tauriApi = {
   testAction: (action: Action) => invoke<void>("test_action", { action }),
 
   triggerKey: (key: string) => invoke<void>("trigger_key", { key }),
+
+  mediaTransport: (command: MediaCommand) =>
+    invoke<void>("media_transport", { command }),
 
   getAudioStatus: () =>
     invoke<{ mic_muted: boolean; speaker_muted: boolean; speaker_volume: number }>(

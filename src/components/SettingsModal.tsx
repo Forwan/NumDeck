@@ -166,6 +166,16 @@ export function SettingsModal({ initialTab = "keyboard", onClose }: SettingsModa
     };
   }, [detectingKeyboard, mutateConfig, pushToast, refreshKeyboards, snapshot?.config.settings.language]);
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !detectingKeyboard) {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [detectingKeyboard, onClose]);
+
   if (!snapshot) return null;
 
   const settings = snapshot.config.settings;
@@ -369,9 +379,14 @@ export function SettingsModal({ initialTab = "keyboard", onClose }: SettingsModa
   ];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-      <div className="flex h-[610px] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#121520] shadow-2xl">
-        <div className="flex items-center justify-between border-b border-white/10 px-5 py-3.5">
+    <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !detectingKeyboard) onClose();
+      }}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-2.5 backdrop-blur-sm sm:p-4"
+    >
+      <div className="nd-modal-shell flex h-[min(88dvh,680px)] max-h-[92dvh] w-full max-w-[min(94dvw,880px)] flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#121520] shadow-2xl">
+        <div className="flex shrink-0 items-center justify-between border-b border-white/10 px-4 py-3 sm:px-5 sm:py-3.5">
           <h3 className="text-sm font-bold text-white">
             {lang === "en" ? "NumDeck Settings" : "Pengaturan NumDeck"}
           </h3>
@@ -384,8 +399,8 @@ export function SettingsModal({ initialTab = "keyboard", onClose }: SettingsModa
           </button>
         </div>
 
-        <div className="grid flex-1 grid-cols-12 overflow-hidden">
-          <nav className="col-span-4 space-y-1 border-r border-white/10 bg-[#0e1018] p-3">
+        <div className="nd-modal-split">
+          <nav className="nd-settings-nav bg-[#0e1018]">
             {tabs.map((item) => {
               const Icon = item.icon;
               return (
@@ -393,20 +408,20 @@ export function SettingsModal({ initialTab = "keyboard", onClose }: SettingsModa
                   key={item.id}
                   type="button"
                   onClick={() => setTab(item.id)}
-                  className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium transition-colors ${
+                  className={`flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium transition-colors ${
                     tab === item.id
                       ? "bg-sky-500/20 text-sky-200 ring-1 ring-sky-400/40"
                       : "text-zinc-400 hover:bg-white/5 hover:text-zinc-200"
                   }`}
                 >
-                  <Icon size={14} />
+                  <Icon size={14} className="shrink-0" />
                   <span>{item.label}</span>
                 </button>
               );
             })}
           </nav>
 
-          <div className="col-span-8 space-y-4 overflow-y-auto p-5 text-xs">
+          <div className="min-w-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4 text-xs sm:p-5">
             {tab === "keyboard" && (
               <>
                 {/* 1. Always-Visible Keyboard Picker (Dropdown + Auto-Detect + Connected Devices List) */}
@@ -1011,6 +1026,27 @@ export function SettingsModal({ initialTab = "keyboard", onClose }: SettingsModa
                     checked={settings.hud.click_through}
                     onChange={(e) => updateHud({ click_through: e.target.checked })}
                     className="h-4 w-4 accent-violet-500"
+                  />
+                </label>
+
+                <label className="flex cursor-pointer items-center justify-between rounded-xl border border-white/10 bg-[#0b0d14] p-3">
+                  <div>
+                    <div className="font-semibold text-zinc-100">
+                      {lang === "en"
+                        ? "Show Now Playing Media Bar (Spotify / YouTube / Browser)"
+                        : "Tampilkan Bar Now Playing (Spotify / YouTube / Browser)"}
+                    </div>
+                    <div className="text-[11px] text-zinc-400">
+                      {lang === "en"
+                        ? "Displays active song cover, title, artist, and Prev/Play/Next controls inside the Overlay HUD whenever media is playing."
+                        : "Menampilkan cover lagu, judul, artis, dan tombol Prev/Play/Next secara live di Overlay HUD saat ada musik/video diputar."}
+                    </div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={settings.hud.show_now_playing ?? true}
+                    onChange={(e) => updateHud({ show_now_playing: e.target.checked })}
+                    className="h-4 w-4 accent-emerald-500"
                   />
                 </label>
 

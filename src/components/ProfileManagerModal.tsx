@@ -40,6 +40,14 @@ export function ProfileManagerModal({ onClose }: ProfileManagerModalProps) {
     loadRunningApps();
   }, []);
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onClose]);
+
   if (!snapshot) return null;
 
   const lang = snapshot.config.settings.language;
@@ -161,10 +169,15 @@ export function ProfileManagerModal({ onClose }: ProfileManagerModalProps) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-      <div className="flex h-[540px] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#121520] shadow-2xl">
-        <div className="flex items-center justify-between border-b border-white/10 px-5 py-3.5">
-          <div>
+    <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-2.5 backdrop-blur-sm sm:p-4"
+    >
+      <div className="nd-modal-shell flex h-[min(86dvh,640px)] max-h-[92dvh] w-full max-w-[min(94dvw,780px)] flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#121520] shadow-2xl">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-white/10 px-4 py-3 sm:px-5 sm:py-3.5">
+          <div className="min-w-0">
             <h3 className="text-sm font-bold text-white">
               {lang === "en" ? "Profile Manager & App Auto-Switch" : "Kelola Profil & Auto-Switch Aplikasi"}
             </h3>
@@ -174,7 +187,7 @@ export function ProfileManagerModal({ onClose }: ProfileManagerModalProps) {
                 : "Tautkan aplikasi Windows (.exe) agar layout Numpad otomatis berganti saat aplikasi dibuka."}
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <div className="flex items-center rounded-xl border border-white/10 bg-[#0b0d14] p-0.5 text-[11px]">
               <button
                 type="button"
@@ -211,7 +224,7 @@ export function ProfileManagerModal({ onClose }: ProfileManagerModalProps) {
         </div>
 
         {viewMode === "gallery" ? (
-          <div className="flex-1 overflow-y-auto p-5 text-xs">
+          <div className="flex-1 overflow-y-auto overscroll-contain p-4 text-xs sm:p-5">
             <TemplateGalleryView
               lang={lang}
               onImported={(newId) => {
@@ -221,9 +234,9 @@ export function ProfileManagerModal({ onClose }: ProfileManagerModalProps) {
             />
           </div>
         ) : (
-        <div className="grid flex-1 grid-cols-12 overflow-hidden">
-          {/* Left: Profile list */}
-          <div className="col-span-5 flex flex-col border-r border-white/10 bg-[#0e1018] p-3">
+        <div className="nd-modal-split">
+          {/* Left / Top: Profile list */}
+          <div className="nd-profile-list-col bg-[#0e1018] p-3">
             <div className="mb-3 flex gap-1.5">
               <button
                 type="button"
@@ -275,9 +288,9 @@ export function ProfileManagerModal({ onClose }: ProfileManagerModalProps) {
             </div>
           </div>
 
-          {/* Right: Selected profile details */}
+          {/* Right / Bottom: Selected profile details */}
           {editing && (
-            <div className="col-span-7 flex flex-col space-y-4 overflow-y-auto p-5 text-xs">
+            <div className="flex min-w-0 flex-1 flex-col space-y-4 overflow-y-auto overscroll-contain p-4 text-xs sm:p-5">
               <div>
                 <label className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
                   {lang === "en" ? "Profile Name" : "Nama Profil"}

@@ -376,7 +376,7 @@ pub fn show_main_window(app: &AppHandle) {
     )
     .title("NumDeck Wann")
     .inner_size(1220.0, 780.0)
-    .min_inner_size(980.0, 640.0)
+    .min_inner_size(620.0, 520.0)
     .center()
     .resizable(true)
     .decorations(true)

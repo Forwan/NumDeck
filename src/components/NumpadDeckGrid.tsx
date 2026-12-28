@@ -21,6 +21,7 @@ import {
 } from "../store/useDeckStore";
 import type { NumpadKey } from "../types/deck";
 import { DeckKeyTile } from "./DeckKeyTile";
+import { NowPlayingBar } from "./NowPlayingBar";
 import { VolumeMeterBar } from "./VolumeMeterBar";
 
 export function NumpadDeckGrid() {
@@ -119,11 +120,19 @@ export function NumpadDeckGrid() {
     );
   };
 
+  const isFunctionBar = visualLayout.layout === "function_bar";
+  const deckAlignedWidthStyle: React.CSSProperties = {
+    width: isFunctionBar
+      ? "min(100%, calc(var(--nd-fn-w) * 6 + var(--nd-key-gap) * 5 + var(--nd-chassis-pad) * 2))"
+      : "min(100%, calc(var(--nd-key-w) * 4 + var(--nd-key-gap) * 3 + var(--nd-chassis-pad) * 2))",
+    minWidth: "min(100%, 296px)",
+  };
+
   return (
-    <div className="flex flex-1 flex-col items-center justify-center px-6 py-4">
+    <div className="my-auto flex w-full shrink-0 flex-col items-center px-3 py-3 sm:px-5">
       {/* Breadcrumb bar when inside a Folder */}
       {inFolder && (
-        <div className="mb-3 flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-3.5 py-1 text-xs text-amber-200">
+        <div className="mb-3 flex max-w-full flex-wrap items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-3.5 py-1 text-xs text-amber-200">
           <button
             type="button"
             onClick={() => tauriApi.exitFolder(true)}
@@ -153,7 +162,10 @@ export function NumpadDeckGrid() {
       )}
 
       {/* Live Audio Indicator Bar + Per-App Volume Mixer + Mic Status above Numpad Deck */}
-      <div className="relative z-30 mb-3 flex w-full justify-center">
+      <div
+        style={deckAlignedWidthStyle}
+        className="relative z-30 mb-2.5 flex flex-col items-center gap-2"
+      >
         <VolumeMeterBar
           volume={snapshot.speaker_volume}
           muted={snapshot.speaker_muted}
@@ -163,15 +175,25 @@ export function NumpadDeckGrid() {
           showMic
           lang={lang}
         />
+        {snapshot.now_playing && (
+          <NowPlayingBar
+            nowPlaying={snapshot.now_playing}
+            variant="studio"
+            onMediaCommand={(cmd) => tauriApi.mediaTransport(cmd).catch(() => {})}
+          />
+        )}
       </div>
 
-      {/* Physical Numpad Hardware Chassis */}
-      <div className="deck-chassis relative rounded-[26px] border border-white/[0.08] p-4 sm:p-5">
+      {/* Physical Numpad Hardware Chassis (scales fluidly with stage container!) */}
+      <div
+        style={{ padding: "var(--nd-chassis-pad)" }}
+        className="deck-chassis relative max-w-full rounded-[24px] border border-white/[0.08]"
+      >
         {/* Hardware branding strip */}
-        <div className="mb-3 flex items-center justify-between px-1">
-          <div className="flex items-center gap-2">
+        <div className="mb-2.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-1">
+          <div className="flex min-w-0 items-center gap-2">
             <span
-              className={`h-2 w-2 rounded-full ${
+              className={`h-2 w-2 shrink-0 rounded-full ${
                 snapshot.keyboard_paused_by_mobile
                   ? "bg-amber-400 shadow-[0_0_8px_#fbbf24]"
                   : snapshot.deck_active
@@ -179,14 +201,14 @@ export function NumpadDeckGrid() {
                   : "bg-zinc-600"
               }`}
             />
-            <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.22em] text-zinc-400">
+            <span className="truncate font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-zinc-400">
               {visualLayout.badgeLabel}
               {kbSettings.mode === "specific_device" && kbSettings.target_device_name
                 ? ` · ${kbSettings.target_device_name.slice(0, 16)}`
                 : ""}
             </span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 items-center gap-2">
             {snapshot.mobile_status?.running &&
               snapshot.mobile_status.connected_clients > 0 && (
                 <span
@@ -199,7 +221,7 @@ export function NumpadDeckGrid() {
                       ? `Mobile Companion connected (${snapshot.mobile_status.connected_clients})`
                       : `HP tersambung (${snapshot.mobile_status.connected_clients} perangkat)`
                   }
-                  className={`flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[9px] font-bold ${
+                  className={`flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[9px] font-bold ${
                     snapshot.keyboard_paused_by_mobile
                       ? "border-amber-500/45 bg-amber-500/15 text-amber-200"
                       : "border-emerald-500/45 bg-emerald-500/15 text-emerald-300"
@@ -222,7 +244,7 @@ export function NumpadDeckGrid() {
                   </span>
                 </span>
               )}
-            <span className="font-mono text-[10px] text-zinc-500">
+            <span className="truncate font-mono text-[10px] text-zinc-500">
               {profile?.name ?? "Default"}
               {inFolder
                 ? ` / ${snapshot.folder_breadcrumbs[snapshot.folder_breadcrumbs.length - 1].name}`
@@ -232,14 +254,15 @@ export function NumpadDeckGrid() {
         </div>
 
         {/* Adaptive Physical Deck Layout matching selected Keyboard Trigger Preset */}
-        {visualLayout.layout === "function_bar" ? (
-          <div className="space-y-3">
+        {isFunctionBar ? (
+          <div className="space-y-2.5">
             {/* Function Key Rows: F1–F6 / F7–F12 (or F13–F24) */}
             <div
-              className="grid gap-2.5"
+              className="grid"
               style={{
-                gridTemplateColumns: "repeat(6, 86px)",
-                gridTemplateRows: "repeat(2, 76px)",
+                gridTemplateColumns: "repeat(6, var(--nd-fn-w))",
+                gridTemplateRows: "repeat(2, var(--nd-fn-h))",
+                gap: "var(--nd-key-gap)",
               }}
             >
               {FUNCTION_ROW_TOP_KEYS.map((key) => renderDeckTile(key, null))}
@@ -255,10 +278,11 @@ export function NumpadDeckGrid() {
 
             {/* Navigation Row: INS / HOME / PGUP / END / PGDN */}
             <div
-              className="grid gap-2.5"
+              className="grid"
               style={{
                 gridTemplateColumns: "repeat(5, minmax(0, 1fr))",
-                gridTemplateRows: "74px",
+                gridTemplateRows: "var(--nd-fn-h)",
+                gap: "var(--nd-key-gap)",
               }}
             >
               {FUNCTION_ROW_NAV_KEYS.map((key) => renderDeckTile(key, null))}
@@ -266,20 +290,22 @@ export function NumpadDeckGrid() {
           </div>
         ) : visualLayout.layout === "qwerty_left" || visualLayout.layout === "uniform_grid" ? (
           <div
-            className="grid gap-2.5"
+            className="grid"
             style={{
-              gridTemplateColumns: "repeat(4, 88px)",
-              gridTemplateRows: "repeat(5, 70px)",
+              gridTemplateColumns: "repeat(4, var(--nd-key-w))",
+              gridTemplateRows: "repeat(5, var(--nd-key-h))",
+              gap: "var(--nd-key-gap)",
             }}
           >
             {QWERTY_LEFT_LAYOUT.map((cell) => renderDeckTile(cell.key, cell))}
           </div>
         ) : (
           <div
-            className="grid gap-2.5"
+            className="grid"
             style={{
-              gridTemplateColumns: "repeat(4, 88px)",
-              gridTemplateRows: "repeat(5, 72px)",
+              gridTemplateColumns: "repeat(4, var(--nd-key-w))",
+              gridTemplateRows: "repeat(5, var(--nd-key-h))",
+              gap: "var(--nd-key-gap)",
             }}
           >
             {NUMPAD_LAYOUT.map((spec) => renderDeckTile(spec.key))}

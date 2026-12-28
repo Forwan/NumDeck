@@ -448,9 +448,10 @@ export function DeckKeyTile({
       {...(canDrag ? listeners : {})}
       {...(canDrag ? attributes : {})}
       className={[
-        "deck-keycap group relative flex flex-col items-center justify-center overflow-hidden rounded-xl border text-center outline-none",
+        "deck-keycap group relative flex h-full w-full flex-col items-center justify-center overflow-hidden rounded-xl border text-center outline-none",
+        !compact ? "nd-deck-tile-studio" : "",
         hasContent ? (isLight ? "nd-glass-tile" : "nd-oled-tile") : "deck-keycap-empty",
-        compact ? "p-1.5" : "p-2.5",
+        compact ? "p-1.5" : "p-2",
         onPressDown ? "cursor-pointer active:scale-95" : compact && !deckActive && !isNumLockReserved ? "cursor-not-allowed" : "",
         isAnyLatchedDanger && !isPressed ? "deck-keycap-latched" : "",
         compact && !deckActive && !isNumLockReserved
@@ -493,7 +494,7 @@ export function DeckKeyTile({
             : "rgba(161, 161, 170, 0.78)",
         }}
         className={`pointer-events-none absolute font-mono font-semibold uppercase tracking-wider ${
-          compact ? "left-1.5 top-1" : "left-2 top-1.5 text-[10px]"
+          compact ? "left-1.5 top-1" : "nd-tile-cap left-2 top-1.5"
         }`}
       >
         {triggerCapOverride ?? spec.shortCap}
@@ -631,10 +632,10 @@ export function DeckKeyTile({
 
       {/* Center Content */}
       {isNumLockReserved ? (
-        <div className="flex flex-col items-center gap-1 pt-1">
+        <div className="flex flex-col items-center gap-0.5 pt-2.5">
           <span
             style={compact ? { fontSize: `${compactCapPx}px` } : undefined}
-            className={`rounded-full px-2 py-0.5 font-mono font-bold tracking-wide ${
+            className={`nd-tile-pill rounded-full px-2 py-0.5 font-mono font-bold tracking-wide ${
               compact ? "" : "text-[10px]"
             } ${
               deckActive
@@ -650,7 +651,7 @@ export function DeckKeyTile({
           </span>
           {!compact && (
             <span
-              className="text-[10px]"
+              className="nd-tile-sublabel text-[10px]"
               style={{ color: isLight ? "#475569" : "#71717a" }}
             >
               LED {numlockOn ? "ON" : "OFF"}
@@ -676,7 +677,8 @@ export function DeckKeyTile({
           </span>
         </div>
       ) : binding ? (
-        <div className="flex w-full flex-col items-center justify-center gap-1 pt-1">
+        <div className="flex w-full flex-col items-center justify-center gap-0.5 pt-2">
+          <span className={compact ? "contents" : "nd-tile-icon inline-flex items-center justify-center"}>
           {isMicMuteAction && micMuted ? (
             <MicOff
               size={compact ? compactIconSize : 25}
@@ -747,11 +749,12 @@ export function DeckKeyTile({
               size={compact ? compactIconSize : 25}
             />
           )}
+          </span>
 
           {binding.show_label && (
             <span
               className={`max-w-full truncate px-1 font-semibold leading-tight ${
-                compact ? "" : "text-[11px]"
+                compact ? "" : "nd-tile-label"
               }`}
               style={{
                 color: resolvedLabelColor,

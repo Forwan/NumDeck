@@ -31,11 +31,45 @@ export function App() {
 
   const [profilesOpen, setProfilesOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<SettingsTabId | null>(null);
+  const [isWideLayout, setIsWideLayout] = useState<boolean>(() =>
+    typeof window !== "undefined" ? window.matchMedia("(min-width: 1024px)").matches : true
+  );
+  const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true);
+  const [drawerSidebarOpen, setDrawerSidebarOpen] = useState(false);
   const [activeDrag, setActiveDrag] = useState<{
     label: string;
     icon?: string;
     accent?: string;
   } | null>(null);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const onChange = (e: MediaQueryListEvent) => {
+      setIsWideLayout(e.matches);
+      if (e.matches) setDrawerSidebarOpen(false);
+    };
+    setIsWideLayout(mq.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+
+  useEffect(() => {
+    if (!drawerSidebarOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setDrawerSidebarOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [drawerSidebarOpen]);
+
+  const sidebarVisible = isWideLayout ? desktopSidebarOpen : drawerSidebarOpen;
+  const toggleSidebar = () => {
+    if (isWideLayout) {
+      setDesktopSidebarOpen((v) => !v);
+    } else {
+      setDrawerSidebarOpen((v) => !v);
+    }
+  };
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -125,17 +159,36 @@ export function App() {
         <TopBar
           onOpenProfiles={() => setProfilesOpen(true)}
           onOpenSettings={(tab) => setSettingsTab(tab ?? "keyboard")}
+          sidebarOpen={sidebarVisible}
+          onToggleSidebar={toggleSidebar}
         />
 
-        <div className="flex min-h-0 flex-1 overflow-hidden">
+        <div className="relative flex min-h-0 flex-1 overflow-hidden">
           <main className="flex min-w-0 flex-1 flex-col overflow-hidden bg-[radial-gradient(ellipse_at_top,rgba(56,189,248,0.07),transparent_58%)]">
-            <div className="flex min-h-0 flex-1 overflow-y-auto">
-              <NumpadDeckGrid />
+            <div className="nd-deck-stage min-h-0 flex-1 overflow-hidden">
+              <div className="nd-deck-stage-inner flex h-full w-full flex-col overflow-auto">
+                <NumpadDeckGrid />
+              </div>
             </div>
             <KeyInspectorPanel />
           </main>
 
-          <ActionLibrarySidebar />
+          {isWideLayout && desktopSidebarOpen && (
+            <ActionLibrarySidebar onClose={() => setDesktopSidebarOpen(false)} />
+          )}
+
+          {!isWideLayout && drawerSidebarOpen && (
+            <>
+              <div
+                onClick={() => setDrawerSidebarOpen(false)}
+                className="fixed inset-0 z-30 bg-black/50 backdrop-blur-[2px]"
+              />
+              <ActionLibrarySidebar
+                isDrawer
+                onClose={() => setDrawerSidebarOpen(false)}
+              />
+            </>
+          )}
         </div>
 
         {/* Toast notifications */}

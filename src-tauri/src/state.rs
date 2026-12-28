@@ -1,4 +1,5 @@
 use crate::actions::audio::AudioAppSession;
+use crate::actions::media_session::NowPlayingInfo;
 use crate::actions::obs::ObsLiveStatus;
 use crate::companion::MobileRuntimeStatus;
 use crate::config::schema::*;
@@ -48,6 +49,7 @@ pub struct RuntimeNav {
     pub speaker_volume: u8,
     pub selected_audio_app: Option<String>,
     pub audio_sessions: Vec<AudioAppSession>,
+    pub now_playing: Option<NowPlayingInfo>,
     pub obs_status: ObsLiveStatus,
     pub mobile_status: MobileRuntimeStatus,
 }
@@ -73,6 +75,7 @@ pub struct FrontendStateSnapshot {
     pub speaker_volume: u8,
     pub selected_audio_app: Option<String>,
     pub audio_sessions: Vec<AudioAppSession>,
+    pub now_playing: Option<NowPlayingInfo>,
     pub obs_status: ObsLiveStatus,
     pub mobile_status: MobileRuntimeStatus,
     pub keyboard_paused_by_mobile: bool,
@@ -130,6 +133,7 @@ impl AppState {
                 speaker_volume: 50,
                 selected_audio_app: None,
                 audio_sessions: Vec::new(),
+                now_playing: None,
                 obs_status: ObsLiveStatus::default(),
                 mobile_status: MobileRuntimeStatus::default(),
             }),
@@ -417,6 +421,7 @@ impl AppState {
             speaker_volume: rt.speaker_volume,
             selected_audio_app: rt.selected_audio_app,
             audio_sessions: rt.audio_sessions,
+            now_playing: rt.now_playing,
             obs_status: rt.obs_status,
             mobile_status: rt.mobile_status,
             keyboard_paused_by_mobile: self.mobile_keyboard_paused.load(Ordering::Relaxed),

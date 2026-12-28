@@ -9,6 +9,8 @@ import {
   Maximize2,
   Minimize2,
   Moon,
+  PanelRightClose,
+  PanelRightOpen,
   Pin,
   PinOff,
   Plus,
@@ -33,9 +35,16 @@ import type { SettingsTabId } from "./SettingsModal";
 interface TopBarProps {
   onOpenProfiles: () => void;
   onOpenSettings: (tab?: SettingsTabId) => void;
+  sidebarOpen?: boolean;
+  onToggleSidebar?: () => void;
 }
 
-export function TopBar({ onOpenProfiles, onOpenSettings }: TopBarProps) {
+export function TopBar({
+  onOpenProfiles,
+  onOpenSettings,
+  sidebarOpen = true,
+  onToggleSidebar,
+}: TopBarProps) {
   const snapshot = useDeckStore((s) => s.snapshot);
   const applySnapshot = useDeckStore((s) => s.applySnapshot);
   const mutateConfig = useDeckStore((s) => s.mutateConfig);
@@ -127,18 +136,18 @@ export function TopBar({ onOpenProfiles, onOpenSettings }: TopBarProps) {
       : `${t(lang, "hotkeyHint")}: ${snapshot.config.settings.custom_toggle_hotkey.join("+")}`;
 
   return (
-    <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-white/[0.07] bg-[#10131c] px-3.5">
+    <header className="flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-x-2 gap-y-1.5 border-b border-white/[0.07] bg-[#10131c] px-3 py-1.5">
       {/* Brand + Deck Mode Status Pill */}
-      <div className="flex shrink-0 items-center gap-2.5">
+      <div className="flex min-w-0 shrink-0 items-center gap-2">
         <div className="flex items-center gap-2">
-          <NumDeckLogo size={34} className="shrink-0 drop-shadow-[0_4px_12px_rgba(56,189,248,0.22)]" />
-          <div>
-            <div className="text-sm font-bold tracking-tight text-white">NumDeck</div>
+          <NumDeckLogo size={32} className="shrink-0 drop-shadow-[0_4px_12px_rgba(56,189,248,0.22)]" />
+          <div className="hidden sm:block">
+            <div className="text-sm font-bold leading-tight tracking-tight text-white">NumDeck</div>
             <div className="text-[10px] leading-none text-zinc-500">Wann</div>
           </div>
         </div>
 
-        <div className="h-6 w-px bg-white/10" />
+        <div className="hidden h-6 w-px bg-white/10 sm:block" />
 
         <button
           type="button"
@@ -151,7 +160,7 @@ export function TopBar({ onOpenProfiles, onOpenSettings }: TopBarProps) {
               : toggleHint
           }
           className={[
-            "flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-semibold transition-all",
+            "flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1.5 text-xs font-semibold transition-all lg:px-3",
             snapshot.deck_active
               ? "border-emerald-500/50 bg-emerald-500/15 text-emerald-300 shadow-[0_0_16px_rgba(16,185,129,0.22)] hover:bg-emerald-500/25"
               : "border-zinc-700 bg-zinc-800/70 text-zinc-400 hover:border-zinc-500 hover:text-zinc-200",
@@ -222,12 +231,12 @@ export function TopBar({ onOpenProfiles, onOpenSettings }: TopBarProps) {
       </div>
 
       {/* Profile Selector + Page Switcher */}
-      <div className="flex items-center gap-2">
-        <div className="flex items-center gap-1 rounded-xl border border-white/10 bg-[#0b0d14] p-1">
+      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+        <div className="flex min-w-0 items-center gap-1 rounded-xl border border-white/10 bg-[#0b0d14] p-1">
           <select
             value={snapshot.active_profile_id}
             onChange={(e) => tauriApi.switchProfile(e.target.value, true)}
-            className="bg-transparent px-2 py-1 text-xs font-medium text-zinc-100 outline-none"
+            className="max-w-[118px] truncate bg-transparent px-2 py-1 text-xs font-medium text-zinc-100 outline-none sm:max-w-[160px] xl:max-w-[220px]"
           >
             {snapshot.config.profiles.map((p) => (
               <option key={p.id} value={p.id} className="bg-[#121622] text-zinc-100">
@@ -268,7 +277,14 @@ export function TopBar({ onOpenProfiles, onOpenSettings }: TopBarProps) {
 
         {/* Page Tabs */}
         {profile && (
-          <div className="flex items-center gap-1 rounded-xl border border-white/10 bg-[#0b0d14] p-1">
+          <div
+            onWheel={(e) => {
+              if (e.deltaY !== 0 && e.currentTarget.scrollWidth > e.currentTarget.clientWidth) {
+                e.currentTarget.scrollLeft += e.deltaY;
+              }
+            }}
+            className="flex max-w-[210px] items-center gap-1 overflow-x-auto rounded-xl border border-white/10 bg-[#0b0d14] p-1"
+          >
             {profile.pages.map((page, idx) => {
               const active =
                 idx === snapshot.active_page_index && snapshot.folder_breadcrumbs.length === 0;
@@ -327,7 +343,7 @@ export function TopBar({ onOpenProfiles, onOpenSettings }: TopBarProps) {
             ].join(" ")}
           >
             {hudMode === "off" ? <EyeOff size={13} /> : <Eye size={13} />}
-            <span>
+            <span className="hidden xl:inline">
               {hudMode === "pinned"
                 ? t(lang, "hudPinned")
                 : hudMode === "auto_peek"
@@ -585,11 +601,34 @@ export function TopBar({ onOpenProfiles, onOpenSettings }: TopBarProps) {
           type="button"
           onClick={() => onOpenSettings("keyboard")}
           title={t(lang, "settings")}
-          className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-zinc-200 transition-colors hover:border-white/20 hover:bg-white/10"
+          className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs font-medium text-zinc-200 transition-colors hover:border-white/20 hover:bg-white/10 xl:px-3"
         >
           <Settings size={14} />
-          <span>{t(lang, "settings")}</span>
+          <span className="hidden xl:inline">{t(lang, "settings")}</span>
         </button>
+
+        {onToggleSidebar && (
+          <button
+            type="button"
+            onClick={onToggleSidebar}
+            title={
+              sidebarOpen
+                ? lang === "en"
+                  ? "Hide Action Library"
+                  : "Sembunyikan Pustaka Aksi"
+                : lang === "en"
+                ? "Show Action Library"
+                : "Tampilkan Pustaka Aksi"
+            }
+            className={`flex items-center gap-1 rounded-xl border px-2 py-1.5 text-xs font-medium transition-colors ${
+              sidebarOpen
+                ? "border-sky-500/40 bg-sky-500/15 text-sky-200 hover:bg-sky-500/25"
+                : "border-white/10 bg-white/5 text-zinc-300 hover:border-white/20 hover:bg-white/10"
+            }`}
+          >
+            {sidebarOpen ? <PanelRightClose size={14} /> : <PanelRightOpen size={14} />}
+          </button>
+        )}
       </div>
     </header>
   );

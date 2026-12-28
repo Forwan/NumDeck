@@ -2,7 +2,7 @@ use crate::actions::audio;
 use crate::actions::soundboard::SoundboardHandle;
 use crate::actions::{emit_state_update, emit_toast, execute_action, KeyStateEvent, ToastEvent};
 use crate::config;
-use crate::config::schema::{Action, AudioCommand, NumpadKey, ObsCommand};
+use crate::config::schema::{Action, AudioCommand, MediaCommand, NumpadKey, ObsCommand};
 use crate::hud::HudController;
 use crate::state::{AppState, FrontendStateSnapshot};
 use futures_util::{SinkExt, StreamExt};
@@ -995,6 +995,7 @@ enum MobileClientMsg {
     ToggleAudioMute { app_id: Option<String> },
     ToggleMicMute,
     SelectAudioApp { app_id: Option<String> },
+    MediaControl { command: MediaCommand },
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1475,6 +1476,43 @@ async fn dispatch_mobile_command(
                 }
                 emit_state_update(app, state);
             }
+        }
+        MobileClientMsg::MediaControl { command } => {
+            // Dispatch asynchronously so rapid Previous/Next taps never stall the WS loop
+            // and never wipe Now Playing with None while YouTube/Spotify switches tracks.
+            crate::actions::media_session::mark_media_transport_activity();
+            let app_c = app.clone();
+            let state_c = Arc::clone(state);
+            tauri::async_runtime::spawn(async move {
+                let _ = tokio::task::spawn_blocking(move || {
+                    if !crate::actions::media_session::try_send_smtc_command(command) {
+                        crate::actions::input::send_media_command(command);
+                    }
+                })
+                .await;
+
+                for delay_ms in [160u64, 650u64] {
+                    tokio::time::sleep(Duration::from_millis(delay_ms)).await;
+                    if let Ok(Some(next_np)) =
+                        tokio::task::spawn_blocking(crate::actions::media_session::query_now_playing)
+                            .await
+                    {
+                        let changed = if let Ok(mut rt) = state_c.runtime.write() {
+                            if rt.now_playing.as_ref() != Some(&next_np) {
+                                rt.now_playing = Some(next_np);
+                                true
+                            } else {
+                                false
+                            }
+                        } else {
+                            false
+                        };
+                        if changed {
+                            emit_state_update(&app_c, &state_c);
+                        }
+                    }
+                }
+            });
         }
         MobileClientMsg::Ping
         | MobileClientMsg::KeyHoldStart { .. }
