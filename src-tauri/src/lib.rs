@@ -158,6 +158,10 @@ pub fn run() {
                 tray::show_main_window(&handle);
             } else {
                 perf::trim_process_working_set();
+                tauri::async_runtime::spawn(async {
+                    tokio::time::sleep(std::time::Duration::from_millis(2500)).await;
+                    perf::trim_process_working_set();
+                });
             }
 
             // Adaptive audio poller: syncs Windows Master Volume, Mic Mute, and per-app

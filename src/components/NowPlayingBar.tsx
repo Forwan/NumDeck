@@ -9,7 +9,13 @@ interface NowPlayingBarProps {
   onMediaCommand: (cmd: MediaCommand) => void;
 }
 
-function MiniEqualizer({ playing }: { playing: boolean }) {
+function MiniEqualizer({
+  playing,
+  animated,
+}: {
+  playing: boolean;
+  animated: boolean;
+}) {
   return (
     <span
       aria-hidden="true"
@@ -18,21 +24,27 @@ function MiniEqualizer({ playing }: { playing: boolean }) {
       <span
         className={`w-[2px] rounded-full ${
           playing
-            ? "nd-eq-bar h-full bg-emerald-400"
+            ? animated
+              ? "nd-eq-bar h-full bg-emerald-400"
+              : "h-[48%] bg-emerald-400"
             : "h-[35%] bg-zinc-500/70"
         }`}
       />
       <span
         className={`w-[2px] rounded-full ${
           playing
-            ? "nd-eq-bar h-full bg-emerald-400"
+            ? animated
+              ? "nd-eq-bar h-full bg-emerald-400"
+              : "h-[92%] bg-emerald-400"
             : "h-[60%] bg-zinc-500/70"
         }`}
       />
       <span
         className={`w-[2px] rounded-full ${
           playing
-            ? "nd-eq-bar h-full bg-emerald-400"
+            ? animated
+              ? "nd-eq-bar h-full bg-emerald-400"
+              : "h-[64%] bg-emerald-400"
             : "h-[42%] bg-zinc-500/70"
         }`}
       />
@@ -51,6 +63,9 @@ export function NowPlayingBar({
   const isMobile = variant === "mobile";
   const isConsole = variant === "console";
   const isConsoleInline = variant === "console_inline";
+  // Animate equalizer only on phone browsers (0% PC CPU); Desktop Studio & HUD stay static
+  // so WebView2's backdrop-filter compositor stays at ~0.05% idle CPU.
+  const isPhoneSurface = isMobile || isConsole || isConsoleInline;
 
   // Non-console variants auto-hide cleanly when nothing is playing
   if (!nowPlaying && !isConsole && !isConsoleInline) {
@@ -114,13 +129,13 @@ export function NowPlayingBar({
         containerClass,
       ].join(" ")}
     >
-      {/* Subtle Ambient Blurred Album Art Glow */}
+      {/* Subtle Ambient Blurred Album Art Glow (lightweight blur-md to avoid heavy GPU re-blur) */}
       {nowPlaying?.artwork_data_url && (
         <img
           src={nowPlaying.artwork_data_url}
           alt=""
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 h-full w-full scale-150 object-cover opacity-[0.14] blur-2xl saturate-150"
+          className="pointer-events-none absolute inset-0 h-full w-full scale-125 object-cover opacity-[0.14] blur-md saturate-150"
           draggable={false}
         />
       )}
@@ -147,7 +162,7 @@ export function NowPlayingBar({
             <Disc3 size={isConsole ? 18 : 15} className="text-zinc-500" />
           )}
           {isPlaying && (
-            <span className="absolute bottom-0.5 right-0.5 h-2 w-2 animate-pulse rounded-full bg-emerald-400 ring-1 ring-black/60" />
+            <span className="absolute bottom-0.5 right-0.5 h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_6px_#34d399] ring-1 ring-black/60" />
           )}
         </div>
 
@@ -169,7 +184,7 @@ export function NowPlayingBar({
                 {nowPlaying.title}
               </div>
               <div className="mt-0.5 flex items-center gap-1.5 truncate text-[10px] text-zinc-400">
-                <MiniEqualizer playing={isPlaying} />
+                <MiniEqualizer playing={isPlaying} animated={isPhoneSurface} />
                 <span className="truncate">
                   {nowPlaying.artist || nowPlaying.album || nowPlaying.source_app}
                 </span>

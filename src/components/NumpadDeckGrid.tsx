@@ -228,8 +228,10 @@ export function NumpadDeckGrid() {
                   }`}
                 >
                   <span
-                    className={`h-1.5 w-1.5 animate-pulse rounded-full ${
-                      snapshot.keyboard_paused_by_mobile ? "bg-amber-400" : "bg-emerald-400"
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      snapshot.keyboard_paused_by_mobile
+                        ? "bg-amber-400 shadow-[0_0_6px_#fbbf24]"
+                        : "bg-emerald-400 shadow-[0_0_6px_#34d399]"
                     }`}
                   />
                   <Smartphone size={10} />

@@ -10,13 +10,13 @@
 [![Platform: Windows 10/11](https://img.shields.io/badge/Platform-Windows%2010%2F11-0ea5e9.svg?style=flat-square)](#installation)
 [![Built with Tauri v2](https://img.shields.io/badge/Tauri%20v2-Rust%20%2B%20React-24c8db.svg?style=flat-square)](https://v2.tauri.app/)
 [![Mobile Remote: Wi-Fi & USB](https://img.shields.io/badge/Mobile%20Remote-Android%20%26%20iPhone%20(Wi--Fi%20%2F%20USB)-8b5cf6.svg?style=flat-square)](#1-mobile-remote-android--iphone--wi-fi--lan--usb-tethering)
-[![Eco Tray RAM](https://img.shields.io/badge/Background%20Tray-~5%20MB%20RAM%20%7C%200%25%20CPU-34d399.svg?style=flat-square)](#performance-benchmarks-task-manager)
+[![Eco Tray RAM](https://img.shields.io/badge/Background%20Tray-~4%20MB%20WS%20%7C%20~0.05%25%20CPU-34d399.svg?style=flat-square)](#performance-benchmarks-task-manager)
 
 <br />
 
-[![Download Installer (.exe)](https://img.shields.io/badge/Download%20Installer%20(.exe)-3.55%20MB%20(Recommended)-10b981?style=for-the-badge&logo=windows&logoColor=white)](./installer/NumDeck_0.1.0_x64-setup.exe)
-[![Download MSI](https://img.shields.io/badge/MSI%20Installer-5.31%20MB-0284c7?style=for-the-badge)](./installer/NumDeck_0.1.0_x64_en-US.msi)
-[![Download Portable](https://img.shields.io/badge/Portable%20(.exe)-13.0%20MB-6366f1?style=for-the-badge)](./installer/NumDeck_0.1.0_x64-portable.exe)
+[![Download Installer (.exe)](https://img.shields.io/badge/Download%20Installer%20(.exe)-3.54%20MB%20(Recommended)-10b981?style=for-the-badge&logo=windows&logoColor=white)](./installer/NumDeck_0.1.0_x64-setup.exe)
+[![Download MSI](https://img.shields.io/badge/MSI%20Installer-5.32%20MB-0284c7?style=for-the-badge)](./installer/NumDeck_0.1.0_x64_en-US.msi)
+[![Download Portable](https://img.shields.io/badge/Portable%20(.exe)-13.01%20MB-6366f1?style=for-the-badge)](./installer/NumDeck_0.1.0_x64-portable.exe)
 
 [Open `installer/` Folder](./installer/) · [Mobile Remote (Wi-Fi / USB)](#1-mobile-remote-android--iphone--wi-fi--lan--usb-tethering) · [OBS & Soundboard](#2-full-obs-studio-suite-29-commands--real-time-live-status) · [UI Preview](#ui-preview--feature-tour) · [Button Guide](#complete-ui--button-guide) · [Performance](#performance-benchmarks-task-manager) · [Support](#support-the-project)
 
@@ -346,29 +346,30 @@ Understand every control and button at a glance before installing:
 
 ## Performance Benchmarks (Task Manager)
 
-Measured directly on **Windows 11 (12 logical CPUs)** across the **entire NumDeck process tree** (including `numdeck.exe`, `--hook-bridge`, and all `msedgewebview2.exe` subprocesses — exact Task Manager totals):
+Re-measured directly on **Windows 11 (12 logical CPUs)** with all latest features enabled (**Mobile Remote, Live Now Playing SMTC, App Volume Mixer, OBS Suite, Auto Voice Bridge, and Responsive Liquid Glass UI**) across the **entire NumDeck process tree** (`numdeck.exe`, `--hook-bridge`, and all child `msedgewebview2.exe` subprocesses — exact Task Manager totals):
 
 | Mode / Usage Scenario | Processes | Idle CPU | Working Set RAM | Private RAM | Notes |
 |---|---:|---:|---:|---:|---|
-| **Eco Background Mode (Minimized in System Tray, HUD Off)** | **2** | **`0.00%`** | **`4.84 MB`** | **`10.61 MB`** | All WebView2 UI processes fully released; shortcuts remain 100% active |
-| **Overlay HUD Only (Studio closed to Tray)** | 8 | **`0.08%`** | `333.4 MB` | `182.2 MB` | Only compact Overlay WebView2 active; Studio renderer freed |
-| **Studio Editor Open (HUD Off)** | 8 | **`0.02%–0.10%`** | `369.6 MB` | `243.0 MB` | Lazy HUD uses `0 MB` until opened |
-| **Studio + Overlay HUD Pinned** | 9 | **`0.06%`** | `419.2 MB` | `278.8 MB` | Hardware-accelerated Liquid Glass + live Audio Mixer |
+| **Eco Background Mode (Minimized in System Tray, HUD Off)** | **2** | **`0.05%`** | **`3.94 MB`** | **`9.04 MB`** | All WebView2 UI processes released; keyboard shortcuts remain 100% active |
+| **Eco Tray + Mobile Remote Active (1 Phone Connected)** | **2** | **`0.05%`** | **`19.98 MB`** | **`10.82 MB`** | Pure-Rust HTTP/WebSocket Touch Deck + Fader Console + Live Now Playing with zero PC WebView2 UI |
+| **Overlay HUD Only (Studio closed to Tray)** | 8 | **`0.00%`** | `336.30 MB` | `194.03 MB` | Compact floating Overlay HUD + Live Audio Bar + Now Playing; Studio renderer freed |
+| **Studio Editor Open (HUD Off)** | 8 | **`0.13%`** | `428.53 MB` | `318.94 MB` | Responsive Liquid Glass Studio + Live Audio Mixer & Now Playing; lazy HUD uses `0 MB` |
+| **Full Power (Studio + Overlay HUD Pinned + Phone Connected)** | 9 | **`0.47%`** | `467.18 MB` | `294.12 MB` | Studio + Overlay HUD + Mobile WebSocket + Live SMTC Now Playing + WASAPI Mixer all active simultaneously |
 
 **Why it stays lightweight:**
-- **Eco System Tray Mode:** Closing the Studio window to System Tray tears down the WebView2 UI completely (releasing >95% of RAM) while the pure-Rust daemon + keyboard hook continues running at **~5–10 MB RAM and 0.00% CPU**. Clicking the Tray icon recreates Studio cleanly on demand.
-- **Lazy Overlay HUD & Zero-Idle Background Services:** The Overlay WebView2 renderer is destroyed when `Off`; OBS live polling and the Mobile Remote server consume **0% CPU** when turned off or idle in Tray.
-- **Adaptive Polling & Event-Driven Watchers:** Windows WASAPI audio polling automatically pauses while hidden in Tray (unless a Mobile client is actively connected), and the Click-Through hover watcher blocks with `0 wakeups/sec` whenever unlocked.
-- **Compact Installers:** LTO-optimized, stripped Rust release build (`3.55 MB` NSIS installer / `5.31 MB` MSI).
+- **Eco System Tray Mode (+ Pure-Rust Mobile Remote):** Closing the Studio window to System Tray tears down WebView2 completely (releasing >95% of RAM) while the Rust daemon + keyboard hook continues running at **~4–9 MB RAM and `0.05%` CPU** — even while serving a live **Mobile Touch Deck + GoXLR Audio Fader Console + Now Playing** to your phone (**~10.8 MB Private RAM, `0.05%` CPU**)!
+- **Zero-Repaint Desktop Compositing:** Continuous equalizer animations run strictly on the mobile browser (0% PC CPU), while Desktop Studio & Overlay HUD use crisp static indicators and lightweight blur layers so WebView2 stays near **`0.00%–0.13%` idle CPU**.
+- **Lazy Overlay HUD & Adaptive Polling:** The Overlay WebView2 renderer is destroyed when `Off`; OBS live polling and Windows WASAPI/SMTC polling automatically pause while hidden in Tray (unless a Mobile client is actively connected), and Click-Through hover detection blocks with `0 wakeups/sec` whenever unlocked.
+- **Compact Installers:** LTO-optimized, stripped Rust release build (`3.54 MB` NSIS installer / `5.32 MB` MSI).
 
 ---
 
 ## Installation
 
 1. Open the **[`installer/`](./installer/)** folder and download one of the ready-to-use Windows builds:
-   - **[`NumDeck_0.1.0_x64-setup.exe`](./installer/NumDeck_0.1.0_x64-setup.exe)** *(3.55 MB — Recommended: fast per-user Windows Setup Wizard, no Admin UAC required)*
-   - **[`NumDeck_0.1.0_x64_en-US.msi`](./installer/NumDeck_0.1.0_x64_en-US.msi)** *(5.31 MB — Standard Windows MSI package)*
-   - **[`NumDeck_0.1.0_x64-portable.exe`](./installer/NumDeck_0.1.0_x64-portable.exe)** *(13.0 MB — Standalone portable executable, no installation required)*
+   - **[`NumDeck_0.1.0_x64-setup.exe`](./installer/NumDeck_0.1.0_x64-setup.exe)** *(3.54 MB — Recommended: fast per-user Windows Setup Wizard, no Admin UAC required)*
+   - **[`NumDeck_0.1.0_x64_en-US.msi`](./installer/NumDeck_0.1.0_x64_en-US.msi)** *(5.32 MB — Standard Windows MSI package)*
+   - **[`NumDeck_0.1.0_x64-portable.exe`](./installer/NumDeck_0.1.0_x64-portable.exe)** *(13.01 MB — Standalone portable executable, no installation required)*
    - *(Optional)* Verify file integrity with **[`SHA256SUMS.txt`](./installer/SHA256SUMS.txt)**.
 2. Click **Download raw file** on GitHub, run the installer (or portable `.exe`), and launch **NumDeck Wann**.
 3. User settings & icons are stored locally in:

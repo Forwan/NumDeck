@@ -529,7 +529,7 @@ export function TopBar({
                   }
                   className="flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl border border-emerald-500/55 bg-emerald-500/15 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-300 shadow-[0_0_12px_rgba(16,185,129,0.22)] transition-all hover:bg-emerald-500/25 active:scale-95"
                 >
-                  <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
+                  <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
                   <Smartphone size={13} />
                   <span className="font-mono text-[10px] font-bold">
                     <span className="hidden 2xl:inline">
